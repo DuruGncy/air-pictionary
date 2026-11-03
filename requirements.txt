@@ -1,0 +1,4 @@
+# Day 1. We add torch, onnxruntime, faster-whisper etc. on later days.
+mediapipe>=1.2
+opencv-python>=4.10
+numpy>=2.0
