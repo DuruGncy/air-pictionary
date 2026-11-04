@@ -1,0 +1,33 @@
+# easy in 20 s
+sun
+house
+tree
+fish
+star
+moon
+cloud
+lightning
+umbrella
+smiley face
+eye
+key
+ladder
+envelope
+snowman
+ice cream
+# confusable pairs
+cat
+dog
+cup
+mug
+apple
+pear
+car
+van
+bird
+duck
+# AR stickers
+hat
+eyeglasses
+moustache
+crown

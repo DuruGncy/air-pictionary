@@ -1,0 +1,144 @@
+{
+  "size": 28,
+  "classes": 30,
+  "params": 127486,
+  "arch": {
+    "name": "DoodleCNN",
+    "num_classes": 30,
+    "channels": [
+      32,
+      64,
+      128
+    ],
+    "dropout": 0.3
+  },
+  "train_n": 180000,
+  "val_n": 30000,
+  "test_n": 30000,
+  "augmentation": null,
+  "epochs_run": 10,
+  "best_epoch": 9,
+  "val_top1": 0.9263,
+  "val_top3": 0.9878,
+  "test_top1": 0.9279,
+  "test_top3": 0.9887,
+  "train_seconds": 1324.1,
+  "seconds_per_epoch": 132.4,
+  "latency_cpu": {
+    "threads": 16,
+    "batch1_median_ms": 1.3693,
+    "batch1_p95_ms": 2.1701,
+    "batch256_images_per_s": 4593.8
+  },
+  "latency_cpu_1thread": {
+    "threads": 1,
+    "batch1_median_ms": 1.9012,
+    "batch1_p95_ms": 2.4583,
+    "batch256_images_per_s": 922.5
+  },
+  "per_class_test_acc": {
+    "sun": 0.977,
+    "house": 0.984,
+    "tree": 0.967,
+    "fish": 0.942,
+    "star": 0.974,
+    "moon": 0.944,
+    "cloud": 0.947,
+    "lightning": 0.967,
+    "umbrella": 0.973,
+    "smiley face": 0.974,
+    "eye": 0.96,
+    "key": 0.929,
+    "ladder": 0.988,
+    "envelope": 0.995,
+    "snowman": 0.982,
+    "ice cream": 0.983,
+    "cat": 0.902,
+    "dog": 0.843,
+    "cup": 0.724,
+    "mug": 0.791,
+    "apple": 0.949,
+    "pear": 0.936,
+    "car": 0.897,
+    "van": 0.904,
+    "bird": 0.722,
+    "duck": 0.827,
+    "hat": 0.956,
+    "eyeglasses": 0.962,
+    "moustache": 0.956,
+    "crown": 0.981
+  },
+  "top_confused_pairs": [
+    {
+      "a": "cup",
+      "b": "mug",
+      "a_as_b": 0.242,
+      "b_as_a": 0.188,
+      "sum": 0.43
+    },
+    {
+      "a": "bird",
+      "b": "duck",
+      "a_as_b": 0.158,
+      "b_as_a": 0.142,
+      "sum": 0.3
+    },
+    {
+      "a": "car",
+      "b": "van",
+      "a_as_b": 0.083,
+      "b_as_a": 0.082,
+      "sum": 0.165
+    },
+    {
+      "a": "cat",
+      "b": "dog",
+      "a_as_b": 0.07,
+      "b_as_a": 0.052,
+      "sum": 0.122
+    },
+    {
+      "a": "apple",
+      "b": "pear",
+      "a_as_b": 0.028,
+      "b_as_a": 0.04,
+      "sum": 0.068
+    },
+    {
+      "a": "dog",
+      "b": "bird",
+      "a_as_b": 0.023,
+      "b_as_a": 0.021,
+      "sum": 0.044
+    },
+    {
+      "a": "bird",
+      "b": "moustache",
+      "a_as_b": 0.025,
+      "b_as_a": 0.006,
+      "sum": 0.031
+    },
+    {
+      "a": "dog",
+      "b": "duck",
+      "a_as_b": 0.021,
+      "b_as_a": 0.01,
+      "sum": 0.031
+    },
+    {
+      "a": "key",
+      "b": "dog",
+      "a_as_b": 0.016,
+      "b_as_a": 0.015,
+      "sum": 0.031
+    },
+    {
+      "a": "moon",
+      "b": "smiley face",
+      "a_as_b": 0.014,
+      "b_as_a": 0.013,
+      "sum": 0.027
+    }
+  ],
+  "optimizer": "AdamW wd=0.0001, OneCycle max_lr=0.003, batch 256"
+}

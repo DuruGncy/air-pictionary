@@ -144,6 +144,80 @@ Conclusions:
 - angle3d needed calibration from data: with MediaPipe world landmarks an open, straight finger only reaches ~145 deg at the PIP (median: index 144, middle 144, ring 150, pinky 142), and curled ring/pinky in hover sit near 90 deg. The initial 160/140 guess therefore read every open palm as curled (palm 0%). Calibrated 130/110 gives the best hover (72.3% vs 67-68%), but the gain (~+4 pts hover, +1.5 pts mean) is within run-to-run noise of one ~400-frame recording, so the default stays distance; angle3d is available via `--finger-method angle3d`.
 - Decision: keep defaults (distance 1.15/1.0, confidence 0.5, hold 0, debounce 3). At 95% pen-down recall and <1% false pen-down, gestures are good enough for Day 2; further tuning has diminishing returns.
 
+## Day 2: Quick, Draw! subset + shared rasterizer + baseline CNN
+
+### Data
+- 30 categories (`configs/categories.txt`): 16 easy, 5 deliberately confusable pairs (cat/dog, cup/mug, apple/pear, car/van, bird/duck), 4 AR-sticker classes (hat, eyeglasses, moustache, crown).
+- 8000 recognized drawings per class from the *simplified* stroke files (streamed; ~95% of scanned drawings are recognized; 101 MB; ~40 s).
+- Split per class by md5(key_id): 6000 / 1000 / 1000 train / val / test (180k / 30k / 30k total).
+- Known bias: first-N recognized drawings in file order; recognized-only favours finished, cleaner drawings than a player will produce.
+
+### Shared pipeline (`airdraw/strokes.py`)
+- Why: air drawings (raw pixel coords + timestamps) go through `simplify_like_quickdraw` (align top-left, scale longest side to 255, 1 px resample, RDP eps 2.0), so both sources end in identical `[[xs],[ys]]` 0-255 strokes. Quick, Draw! data is NOT re-simplified.
+- One `rasterize()` for both: 288 px canvas (pad 16), anti-aliased lines of width 16 units, centred by bounding box, INTER_AREA down to 28x28 (~1.6 px lines).
+- Test: an air-format drawing vs the same shape pre-simplified gives rasterize IoU 0.919.
+- `truncate(frac)` is prepared for the Day 5 early-guess test. Sanity grid: `results/day2_samples.png`.
+
+### Model and training
+DoodleCNN: 3x (conv3x3-BN-ReLU-maxpool, 32/64/128 channels) + dropout 0.3 + linear, 127,486 params. AdamW (wd 1e-4), OneCycle max lr 3e-3, batch 256, 10 epochs, no augmentation (clean baseline for Day 4), seed 0.
+
+| Metric | Value |
+|---|---|
+| Val top-1 / top-3 | 92.63% / 98.78% |
+| Test top-1 / top-3 | 92.79% / 98.87% |
+| Best epoch | 9 of 10 |
+| Train time | 1324 s total (~132 s/epoch) |
+| CPU batch-1 latency median / p95, 16 threads | 1.37 / 2.17 ms |
+| CPU batch-1 latency median / p95, 1 thread | 1.90 / 2.46 ms |
+| CPU throughput, batch 256, 16 threads | 4594 img/s |
+| CPU throughput, batch 256, 1 thread | 923 img/s |
+
+Training curve (`results/day2_cnn_curve.csv`):
+
+| Epoch | Train loss | Val loss | Val acc |
+|---|---|---|---|
+| 1 | 1.031 | 0.482 | 85.3% |
+| 2 | 0.419 | 0.477 | 84.8% |
+| 3 | 0.328 | 0.310 | 89.8% |
+| 4 | 0.285 | 0.278 | 90.4% |
+| 5 | 0.254 | 0.251 | 91.4% |
+| 6 | 0.230 | 0.239 | 92.0% |
+| 7 | 0.203 | 0.230 | 92.1% |
+| 8 | 0.179 | 0.226 | 92.4% |
+| 9 | 0.158 | 0.219 | 92.6% |
+| 10 | 0.148 | 0.219 | 92.6% |
+
+### Hardest classes (test accuracy) and confusions
+
+| Class | Test acc. |
+|---|---|
+| bird | 72.2% |
+| cup | 72.4% |
+| mug | 79.1% |
+| duck | 82.7% |
+| dog | 84.3% |
+| car | 89.7% |
+| cat | 90.2% |
+| van | 90.4% |
+
+| Top confused pair | A as B | B as A |
+|---|---|---|
+| cup / mug | 24.2% | 18.8% |
+| bird / duck | 15.8% | 14.2% |
+| car / van | 8.3% | 8.2% |
+| cat / dog | 7.0% | 5.2% |
+| apple / pear | 2.8% | 4.0% |
+
+The 4 worst pairs are exactly the deliberately confusable ones; apple/pear is mostly separable. For the game this argues for a top-3 display and calibrated confidence (Day 5) rather than forcing a single guess.
+
+### Observations
+- Early stopping never triggered; val loss is flat/slightly falling at epoch 10, so more epochs may add a little.
+- Batch-1 latency gains little from 16 vs 1 thread (1.37 vs 1.90 ms): a tiny model is overhead-bound. Relevant for Day 6 (ONNX Runtime, thread settings) and for leaving CPU for MediaPipe + Whisper.
+- At ~1.4 ms the classifier is ~7% of the 19 ms hand-tracking cost, so it can run every frame.
+
+### Next
+The air-drawing TEST set (frozen, never trained on) must be recorded by the user. Day 3 runs the CNN live with top-3 + 20 s timer.
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
