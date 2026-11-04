@@ -1,0 +1,26 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_sync",
+  "capture": "sync",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 29.621915922126714,
+  "camera_fps": 31.14153987313913,
+  "delivered": 1511,
+  "consumed": 1511,
+  "dropped": 0,
+  "dropped_pct": 0.0,
+  "duplicates": 0
+}

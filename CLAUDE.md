@@ -1,0 +1,87 @@
+# CLAUDE.md: air-pictionary
+
+## Project
+One-week edge AI project for AI master's applications (incl. the Distributed AI major, University of Antwerp).
+An air-drawing guessing game, human vs AI. The user draws in the air with their index finger in front of the
+laptop webcam. A friend guesses out loud (local speech-to-text) and a doodle classifier also guesses.
+First correct guess wins the round. Everything runs locally on the laptop CPU.
+
+## Core features
+1. MediaPipe fingertip tracking + gestures pen down/up/clear (done Day 1).
+2. One Euro path smoothing.
+3. Doodle classifier trained on Quick, Draw! (20-50 categories).
+4. Live top-3 AI guesses while drawing, 20 s round timer.
+5. Friend guesses by voice with local Whisper (likely faster-whisper) and smart word matching (synonyms, plurals, similar-sounding words).
+6. Race logic friend vs AI with scores.
+
+## Engineering goals (most important)
+- **Air-vs-screen accuracy gap**: accuracy drop Quick, Draw! vs the user's air drawings, reduced with smoothing + augmentation (simulated shakiness). Air drawings are a small FROZEN TEST set, never used for training.
+- **Image CNN vs stroke-sequence model**, including how early each guesses correctly (% of drawing needed).
+- **Confidence calibration**: the AI only guesses when reasonably sure.
+- **Latency per stage** (hand tracking, classifier, STT) + total FPS, then optimize with ONNX + quantization.
+- Priority if time runs short: protect the air-vs-screen gap and latency/ONNX first, then early-guess; calibration can shrink to one reliability diagram.
+
+## Optional extras (in order)
+1. Round replay with a graph of AI guesses per stroke.
+2. Doodles as AR stickers with face tracking (classifier decides placement, e.g. "hat" on head).
+3. Few-shot custom categories (frites, Atomium).
+4. Two players at once.
+
+## Deliverables
+Clean GitHub repo, strong README (problem, approach, results tables/charts, what went wrong, related work: iNNk, Outdraw.AI, Pictionary vs. AI), short demo video.
+
+## 7-day plan
+- Day 1: tracking, gestures, drawing. DONE (Day 1b capture fix in progress).
+- Day 2: Quick, Draw! subset + shared rasterizer + first CNN.
+- Day 3: live guesses.
+- Day 4: smoothing, augmentation, air-vs-screen tests.
+- Day 5: stroke model, early-guess comparison, STT race.
+- Day 6: latency, ONNX, quantization.
+- Day 7: README, charts, demo video.
+
+## Environment
+- Windows 11, PowerShell, Python 3.13, venv `.venv` (run with `.venv\Scripts\python.exe`).
+- opencv 5.0, mediapipe 1.2.2, numpy 2.5, matplotlib.
+- MediaPipe: Tasks API only (HandLandmarker, VIDEO running mode). The legacy `mp.solutions` module does not exist.
+- Before adding any dependency (torch, onnxruntime, faster-whisper...) check it has Python 3.13 Windows wheels.
+
+## Design decisions
+- **Strokes saved RAW** in Quick, Draw! raw format `[[x],[y],[t_ms]]` in ndjson with `frame_size`: Day 4 can replay identical drawings through different filters.
+- **Smoothing is display-only for now** (`airdraw/filters.py`, One Euro): keeps the saved data unbiased.
+- **ONE shared rasterizer** for both Quick, Draw! stroke data (not the 28x28 bitmaps) and air drawings. Air drawings are first converted with the same simplification as Quick, Draw! simplified data (align, scale to 0-255, 1 px resample, RDP eps 2), so CNN-vs-stroke and air-vs-screen comparisons are fair.
+- **Air drawings never used for training**: they are the frozen test set.
+- **Distance-based finger extension** (tip vs PIP distance from wrist): robust to hand rotation.
+- **Hysteresis** on extension (on 1.15 / off 1.0): stops flicker near the threshold.
+- **Gestures**: DRAW = index only, HOVER = index+middle, PALM = 4 fingers held (clear), NONE, OTHER.
+- **Debouncer k=3 frames**, with pen-down backfill and pen-up tail drop: no broken strokes, no stray tail points.
+- **VIDEO mode needs strictly increasing timestamps**: the tracker input must guarantee this.
+- **`HandTracker` returns numpy (21,3) pixel coords**: backends can be swapped on Day 6 without touching game logic.
+
+## Repo map
+- `day1_draw.py`: Day 1 app: camera loop, gestures, drawing, dashboard, label-key gesture logging, save to ndjson. (Day 1b, in progress: being changed for threaded capture.)
+- `analyze_day1.py`: gesture reliability from a labelled CSV (per-gesture accuracy + flicker/min, 500 ms grace).
+- `airdraw/hand_tracker.py`: MediaPipe HandLandmarker wrapper (Tasks API), downloads model to `models/` if missing.
+- `airdraw/gestures.py`: finger extension, gesture classification, hysteresis `GestureClassifier`, `Debouncer`.
+- `airdraw/drawing.py`: `Drawing` stroke storage (raw + display strokes), ndjson saving, Catmull-Rom rendering.
+- `airdraw/filters.py`: `OneEuroFilter`, `PointFilter` (display smoothing).
+- `airdraw/metrics.py`: `StageTimer` (per-stage latency, summary, markdown, CSV).
+- `airdraw/ui.py`: OpenCV dashboard (sliders, toggles, buttons, status, latency). (Day 1b, in progress: being changed for threaded capture.)
+- `airdraw/camera.py`: threaded camera reader, newest frame only. (Day 1b, in progress)
+- `bench_camera.py`: camera-alone benchmark, no processing. (Day 1b, in progress)
+- `results/`: raw measurement CSVs (latency, gesture logs).
+- `NOTES.md`: engineering notes and tables that feed the README.
+- `models/`, `data/`: local only, gitignored.
+
+## Conventions
+- Raw measurements go to `results/*.csv`; findings and tables go to `NOTES.md` (feeds the README).
+- Measure every optimization in isolation: each change gets its own before/after row.
+- Report median + p95 with a 30-frame warm-up skip (`StageTimer.summary`).
+- Never commit `data/` or `models/`.
+
+## Workflow (user's explicit rule)
+Claude acts as **mentor + orchestrator**:
+- Goes one day at a time. Briefly explains the why, gives runnable code, and says what to measure for the README. Does not jump ahead unless asked.
+- Claude does NOT write code itself: subagents write all code and project files. Claude briefs them, reviews diffs and verifies.
+- Model per task: **opus** for subtle or correctness-critical code (threading, rasterizer, training/eval); **sonnet** for docs, routine scripts, running benchmarks; **haiku** only for trivial edits.
+- Run agents on disjoint files in parallel.
+- Agents never commit. Commit only on the user's say-so.

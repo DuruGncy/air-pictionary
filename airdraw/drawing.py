@@ -3,6 +3,9 @@
 Each stroke is [[x0, x1, ...], [y0, y1, ...], [t0, t1, ...]] with t in ms since the
 first point of the drawing. Storing raw, unsmoothed points with timestamps lets us
 replay the exact same air drawings through different filters on Day 4.
+
+Next to each raw stroke we keep a *display* stroke (smoothed points + brush style).
+It is only used for rendering and is never saved.
 """
 import json
 import time
@@ -11,11 +14,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+DEFAULT_STYLE = ((0, 0, 255), 4)  # (BGR colour, thickness)
+
 
 class Drawing:
     def __init__(self):
         self.strokes: list[list[list[float]]] = []
+        self._display: list[tuple[list, list, tuple]] = []  # parallel to strokes: (xs, ys, style)
         self._current = None
+        self._current_display = None
         self._t0 = None
 
     @property
@@ -25,10 +32,12 @@ class Drawing:
     def is_empty(self) -> bool:
         return not self.strokes and not self._current
 
-    def pen_down(self):
+    def pen_down(self, style=DEFAULT_STYLE):
         self._current = [[], [], []]
+        self._current_display = ([], [], style)
 
-    def add_point(self, x: float, y: float, t_ms: float):
+    def add_point(self, x: float, y: float, t_ms: float, display: tuple[float, float] | None = None):
+        """Store the raw point; `display` is the smoothed point to draw (defaults to raw)."""
         if self._current is None:
             self.pen_down()
         if self._t0 is None:
@@ -37,24 +46,35 @@ class Drawing:
         xs.append(round(float(x), 1))
         ys.append(round(float(y), 1))
         ts.append(int(round(t_ms - self._t0)))
+        dx, dy = display if display is not None else (x, y)
+        self._current_display[0].append(float(dx))
+        self._current_display[1].append(float(dy))
 
     def pen_up(self):
         # Drop 1-point strokes: they are almost always gesture glitches.
         if self._current is not None and len(self._current[0]) >= 2:
             self.strokes.append(self._current)
-        self._current = None
+            self._display.append(self._current_display)
+        self._current = self._current_display = None
 
     def undo(self):
         if self._current is not None:
-            self._current = None
+            self._current = self._current_display = None
         elif self.strokes:
             self.strokes.pop()
+            self._display.pop()
 
     def clear(self):
         self.strokes, self._current, self._t0 = [], None, None
+        self._display, self._current_display = [], None
 
     def all_strokes(self):
+        """Raw strokes (what gets saved)."""
         return self.strokes + ([self._current] if self._current else [])
+
+    def display_strokes(self):
+        """Smoothed strokes with style (what gets drawn)."""
+        return self._display + ([self._current_display] if self._current_display else [])
 
     def to_record(self, word: str, frame_size: tuple[int, int], **meta) -> dict:
         return {
@@ -73,9 +93,26 @@ def append_ndjson(record: dict, path: Path):
         f.write(json.dumps(record) + "\n")
 
 
-def render_strokes(img: np.ndarray, strokes, color=(0, 0, 255), thickness=4):
-    for xs, ys, _ in strokes:
-        if len(xs) < 2:
+def catmull_rom(pts: np.ndarray, samples: int = 4) -> np.ndarray:
+    """Upsample a polyline with a Catmull-Rom spline (passes through every point)."""
+    if len(pts) < 3:
+        return pts
+    p = np.vstack([pts[:1], pts, pts[-1:]])  # repeat ends so every segment has 4 control points
+    p0, p1, p2, p3 = p[:-3, None], p[1:-2, None], p[2:-1, None], p[3:, None]
+    t = np.linspace(0, 1, samples, endpoint=False)[None, :, None]
+    curve = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t**2
+                   + (-p0 + 3 * p1 - 3 * p2 + p3) * t**3)
+    return np.vstack([curve.reshape(-1, 2), pts[-1:]])
+
+
+def render_strokes(img: np.ndarray, strokes):
+    """Draw display strokes: (xs, ys, (colour, thickness))."""
+    for xs, ys, (color, thickness) in strokes:
+        if not xs:
             continue
-        pts = np.stack([xs, ys], axis=1).astype(np.int32).reshape(-1, 1, 2)
+        if len(xs) == 1:  # stroke just started: show a dot so pen-down feels instant
+            cv2.circle(img, (int(xs[0]), int(ys[0])), max(1, thickness // 2), color, -1, cv2.LINE_AA)
+            continue
+        pts = catmull_rom(np.stack([xs, ys], axis=1).astype(np.float32))
+        pts = np.round(pts).astype(np.int32).reshape(-1, 1, 2)
         cv2.polylines(img, [pts], False, color, thickness, cv2.LINE_AA)

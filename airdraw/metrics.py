@@ -21,6 +21,11 @@ class StageTimer:
     def add(self, stage: str, ms: float):
         self.samples[stage].append(ms)
 
+    def recent(self, stage: str, n: int = 60) -> float | None:
+        """Median of the last n samples, for the live display."""
+        vals = self.samples.get(stage)
+        return float(np.median(vals[-n:])) if vals else None
+
     def summary(self, skip_first: int = 30) -> dict[str, dict[str, float]]:
         # Skip warm-up frames (model init, camera auto-exposure).
         out = {}
