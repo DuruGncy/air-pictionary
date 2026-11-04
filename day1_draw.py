@@ -22,6 +22,15 @@ Capture before/after (each change measurable on its own; results are tagged per 
   1) python day1_draw.py --fourcc none --fps 0 --capture sync   # Day 1 baseline
   2) python day1_draw.py --capture sync                         # MJPG + 30 fps
   3) python day1_draw.py                                        # MJPG + 30 fps + threaded capture
+
+Tracking / finger-test variants (tag gets a suffix only for non-default values):
+  python day1_draw.py --min-det 0.3 --min-presence 0.3 --min-track 0.3   # _det0.3_pres0.3_track0.3
+  python day1_draw.py --finger-method angle3d                            # _angle3d
+  python day1_draw.py --hold-frames 4    # bridge hand dropouts of <= 4 frames  -> _hold4
+
+While gesture labelling is on, every frame's landmarks (image + world) are also kept
+and written to results/day1_landmarks_<tag>.npz at quit, so finger tests, hold-N and
+debouncing can be compared offline with eval_gestures_offline.py (no re-recording).
 """
 import argparse
 import csv
@@ -31,11 +40,12 @@ from collections import deque
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from airdraw.camera import SyncCamera, ThreadedCamera, format_reported, open_camera
 from airdraw.drawing import Drawing, append_ndjson, render_strokes
 from airdraw.filters import PointFilter
-from airdraw.gestures import INDEX_TIP, Debouncer, Gesture, GestureClassifier
+from airdraw.gestures import INDEX_TIP, METHODS, Debouncer, Gesture, GestureClassifier
 from airdraw.hand_tracker import HandTracker
 from airdraw.metrics import StageTimer
 from airdraw.ui import STATE_COLORS, Dashboard
@@ -74,6 +84,15 @@ def main():
                     help="sync = cap.read() in the loop (Day 1); threaded = background reader")
     ap.add_argument("--manual-exposure", type=float, default=None,
                     help="fixed exposure value (DSHOW scale, e.g. -6); default = auto exposure")
+    ap.add_argument("--min-det", type=float, default=0.5, help="MediaPipe min hand detection confidence")
+    ap.add_argument("--min-presence", type=float, default=0.5, help="MediaPipe min hand presence confidence")
+    ap.add_argument("--min-track", type=float, default=0.5, help="MediaPipe min tracking confidence")
+    ap.add_argument("--finger-method", choices=METHODS, default="distance",
+                    help="distance = 2D tip/PIP distance ratio (Day 1); angle3d = PIP joint angle "
+                         "from 3D world landmarks")
+    ap.add_argument("--hold-frames", type=int, default=0,
+                    help="bridge hand dropouts of up to N frames by reusing the last gesture "
+                         "(no stroke points are added for held frames); 0 = off")
     args = ap.parse_args()
     fourcc = None if args.fourcc.lower() == "none" else args.fourcc
     fps_req = args.fps or None
@@ -83,7 +102,7 @@ def main():
     print(f"requested: fourcc={fourcc or 'default'} fps={fps_req or 'default'} capture={args.capture}")
     print(format_reported(reported))
     timer = StageTimer()
-    classifier = GestureClassifier(hysteresis=not args.no_hysteresis)
+    classifier = GestureClassifier(hysteresis=not args.no_hysteresis, method=args.finger_method)
     debouncer = Debouncer(args.debounce)
     drawing = Drawing()
     filter_params = dict(enabled=not args.no_smooth, min_cutoff=args.min_cutoff, beta=args.beta)
@@ -99,6 +118,11 @@ def main():
     tail = []  # points seen while pen-up was waiting for debounce (dropped unless drawing resumes)
     palm_since, cleared_this_hold = None, False
     gt, gesture_rows = None, []
+    # Per-frame landmarks while labelling, for eval_gestures_offline.py.
+    lm_log = dict(t_ms=[], gt=[], image=[], world=[], detected=[], score=[], raw=[], hand=[])
+    nan21 = np.full((21, 3), np.nan, dtype=np.float32)
+    # Dropout bridging (--hold-frames): last real gesture and frames held since the last detection.
+    last_raw, last_cursor, missed = Gesture.NONE, None, None
     saved, fps_loop = 0, 0.0
     t_ends = deque(maxlen=FPS_WINDOW + 1)  # wall-clock end of recent iterations
     cam_fps, t_cam_fps = None, 0.0
@@ -119,13 +143,15 @@ def main():
         else:
             drawing.pen_up()
             rec = drawing.to_record(dash.label, (w, h), debounce=debouncer.k,
-                                    hysteresis=classifier.hysteresis)
+                                    hysteresis=classifier.hysteresis,
+                                    finger_method=classifier.method, hold_frames=args.hold_frames)
             append_ndjson(rec, args.out / f"{dash.label}.ndjson")
             saved += 1
             print(f"Saved {dash.label} #{saved} ({len(rec['drawing'])} strokes)")
             drawing.clear()
 
-    with HandTracker(num_hands=1) as tracker:
+    with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
+                     min_track=args.min_track) as tracker:
         while True:
             t_frame = time.perf_counter()
 
@@ -154,7 +180,22 @@ def main():
                     f.set_params(min_cutoff=s["min_cutoff"], beta=s["beta"])
 
                 lm = hands[0] if hands else None
-                raw = classifier(lm)
+                world = tracker.last_world[0] if tracker.last_world else None
+                if lm is not None:
+                    hand = "detected"
+                    raw = classifier(lm, world)
+                    last_raw, missed = raw, 0
+                elif missed is not None and missed < args.hold_frames:
+                    # Short dropout (often motion blur): keep the last gesture, so the
+                    # stroke pauses instead of breaking. The classifier keeps its
+                    # hysteresis state; no landmarks -> no tip -> no stroke points.
+                    hand = "held"
+                    raw = last_raw
+                    missed += 1
+                else:
+                    hand = "none"
+                    raw = classifier(None)
+                    missed = None
                 state = debouncer.update(raw)
                 tip = (float(lm[INDEX_TIP, 0]), float(lm[INDEX_TIP, 1])) if lm is not None else None
 
@@ -187,7 +228,9 @@ def main():
                     tail.clear()
                     drawing.pen_up()
 
-                if tip is None:
+                if tip is None and hand == "held":
+                    cursor = last_cursor  # freeze the dot during a bridged dropout
+                elif tip is None:
                     cursor = None
                     cursor_filter.reset()
                 else:
@@ -205,8 +248,19 @@ def main():
                 else:
                     palm_since, cleared_this_hold = None, False
 
+                last_cursor = cursor
+
                 if gt is not None:
-                    gesture_rows.append([f"{now_ms:.1f}", gt.value, raw.value, state.value])
+                    gesture_rows.append([f"{now_ms:.1f}", gt.value, raw.value, state.value, hand])
+                    lm_log["t_ms"].append(now_ms)
+                    lm_log["gt"].append(gt.value)
+                    lm_log["image"].append(lm if lm is not None else nan21)
+                    lm_log["world"].append(world if (lm is not None and world is not None) else nan21)
+                    lm_log["detected"].append(lm is not None)
+                    lm_log["score"].append(tracker.last_scores[0] if (lm is not None and tracker.last_scores)
+                                           else np.nan)
+                    lm_log["raw"].append(raw.value)
+                    lm_log["hand"].append(hand)
 
             with timer.time("render"):
                 render_strokes(frame, drawing.display_strokes())
@@ -272,7 +326,12 @@ def main():
     # config, so before/after runs don't overwrite each other.
     tag = (f"debounce{debouncer.k}" + ("_hyst" if classifier.hysteresis else "")
            + f"_{fourcc or 'default'}" + (f"_fps{fps_req:g}" if fps_req else "")
-           + f"_{args.capture}").lower()
+           + f"_{args.capture}"
+           + (f"_det{args.min_det:g}" if args.min_det != 0.5 else "")
+           + (f"_pres{args.min_presence:g}" if args.min_presence != 0.5 else "")
+           + (f"_track{args.min_track:g}" if args.min_track != 0.5 else "")
+           + (f"_{args.finger_method}" if args.finger_method != "distance" else "")
+           + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")).lower()
     timer.save_csv(args.results / f"day1_latency_{tag}.csv")
     print("\n" + timer.to_markdown())
 
@@ -302,9 +361,29 @@ def main():
         path = args.results / f"day1_gestures_{tag}.csv"
         with open(path, "w", newline="") as f:
             wr = csv.writer(f)
-            wr.writerow(["t_ms", "gt", "raw", "debounced"])
+            wr.writerow(["t_ms", "gt", "raw", "debounced", "hand"])
             wr.writerows(gesture_rows)
         print(f"\nGesture log: {path}  ->  python analyze_day1.py {path}")
+    if lm_log["t_ms"]:
+        lm_path = args.results / f"day1_landmarks_{tag}.npz"
+        np.savez_compressed(
+            lm_path,
+            t_ms=np.asarray(lm_log["t_ms"], dtype=np.float64),
+            gt=np.asarray(lm_log["gt"], dtype="U8"),
+            image=np.stack(lm_log["image"]).astype(np.float32),   # (N, 21, 3) pixel x, y + relative z
+            world=np.stack(lm_log["world"]).astype(np.float32),   # (N, 21, 3) metres
+            detected=np.asarray(lm_log["detected"], dtype=bool),
+            score=np.asarray(lm_log["score"], dtype=np.float32),  # handedness score (NaN = no hand)
+            raw_live=np.asarray(lm_log["raw"], dtype="U8"),       # live raw gesture (incl. held frames)
+            hand_live=np.asarray(lm_log["hand"], dtype="U8"),     # detected / held / none
+            frame_size=np.asarray([w, h], dtype=np.int32),
+            meta=np.asarray(json.dumps(dict(
+                tag=tag, finger_method=classifier.method, hysteresis=classifier.hysteresis,
+                on=classifier.on, off=classifier.off, angle_on=classifier.angle_on,
+                angle_off=classifier.angle_off, debounce=debouncer.k, hold_frames=args.hold_frames,
+                min_det=args.min_det, min_presence=args.min_presence, min_track=args.min_track))),
+        )
+        print(f"Landmarks:   {lm_path}  ->  python eval_gestures_offline.py {lm_path}")
 
 
 if __name__ == "__main__":

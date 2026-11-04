@@ -47,11 +47,13 @@ Runs at 18:02-18:04. In threaded mode "capture" = time waiting for a new frame, 
 
 | Light | Auto exposure | Exposure value | Delivery fps |
 |---|---|---|---|
-| bright / auto | TBD | TBD | TBD (run overwritten: re-run with --tag bright) |
+| bright / auto | -1 | -6 | 16.6 (read median 64 ms, brightness 141.2) |
 | dim / auto | -1 | -6 | 10.0 (read median 96 ms, brightness 56.8) |
 | dim / manual -6 | TBD | TBD | TBD |
 | room light (unknown) / auto | -1 | -6 | 10.0 |
 | room light (unknown) / manual -6 | -1 | -6 | 18.3 |
+
+Result: more light raised delivery from 10.0 to 16.6 fps (+66%) and brightness from 57 to 141, confirming exposure time as the limiter. Even in bright light auto mode stays at ~64 ms per frame, so the camera's auto exposure favours image brightness over frame rate (many laptop webcams have a low-light compensation setting that does this). Only fixed exposure (-6) reached 30 fps, at the cost of a dark image (brightness 45).
 
 Method: webcams with auto-exposure lengthen the exposure time in dim light, and a 66 ms exposure caps the camera at ~15 fps. If fps rises in bright light, and also in dim light with manual exposure, then exposure is the limit, not USB or decoding.
 
@@ -84,10 +86,66 @@ Partial result already logged (`results/day1_gestures_debounce3_hyst.csv`, only 
 | hover | 115 | 28.7% | 27.8% | 50.3 | 20.1 |
 | none | 33 | 100.0% | 100.0% | 0.0 | 0.0 |
 
-Full run (all 4 gestures): TBD
+Full run, all 4 gestures (run 1, `results/day1_gestures_run1_distance.csv`, 18:2x, brighter room, distance method + hysteresis, debounce 3):
+
+| Gesture | Frames | Raw acc. | Debounced acc. | Raw flicker/min | Debounced flicker/min |
+|---|---|---|---|---|---|
+| draw | 254 | 78.0% | 79.5% | 34.3 | 15.2 |
+| hover | 534 | 65.2% | 66.7% | 65.0 | 20.5 |
+| none | 401 | 100.0% | 100.0% | 0.0 | 0.0 |
+| palm | 371 | 92.2% | 92.2% | 5.3 | 5.3 |
+
+What the errors are (gt -> raw prediction, all frames incl. grace):
+
+| Held pose | Correct | Hand lost (none) | Wrong gesture |
+|---|---|---|---|
+| draw | 198 | 48 | 17 (other 15, palm 2) |
+| hover | 348 | 118 | 77 (draw 32, other 31, palm 14) |
+| palm | 342 | 38 | 0 |
+
+Diagnosis: most errors are tracking dropouts (MediaPipe loses the hand), not finger misreads. Counting only frames where the hand was found, draw is ~92% and hover ~82%. Debouncing barely helps (78.0 -> 79.5%), so dropouts last several frames. Likely cause: motion blur from long auto exposure (~64 ms per frame, see Day 1b). Hover's remaining errors (read as draw) mean the middle finger is read as curled, likely 2D foreshortening when it points toward the camera.
+
+### Day 1c: gesture tuning (record once, evaluate offline)
+
+Method: while labelling, `day1_draw.py` now also saves every frame's image + 3D world landmarks (`results/day1_landmarks_<tag>.npz`). `eval_gestures_offline.py` replays one recording through every variant without the camera, so all variants are compared on identical frames. Only MediaPipe's detection confidence needs a separate recording.
+
+Run 2 (18:58, default settings: distance 1.15/1.0, confidence 0.5, debounce 3):
+
+| Gesture | Frames | Raw acc. | Debounced acc. | Hand found % | Acc. when found |
+|---|---|---|---|---|---|
+| draw | 415 | 92.8% | 95.4% | 95.7% | 97.0% |
+| hover | 419 | 67.1% | 69.9% | 90.0% | 74.5% |
+| none | 337 | 100.0% | 100.0% | - | - |
+| palm | 281 | 88.3% | 88.3% | 88.6% | 99.6% |
+
+Offline variants on run 2 (hold-0, raw / debounced):
+
+| Variant | draw | hover | palm | none |
+|---|---|---|---|---|
+| distance 1.15/1.0 (default) | see run 2 table | see run 2 table | see run 2 table | 100% |
+| distance 1.1/0.9 (sweep best) | 93.3% / 96.9% | 68.0% / 69.9% | 88.3% / 88.3% | 100% |
+| angle3d 160/140 (initial guess) | ~91% | ~70% | 0% | 100% |
+| angle3d 130/110 (calibrated) | 94.0% / 96.9% | 72.3% / 74.5% | 88.3% / 88.3% | 100% |
+
+Hold-N (dropout bridging, 2-6 frames): +0.2-0.6 pts, and it lowers "none" accuracy (a held hand when the hand is really gone). Debounce k=3 already bridges 1-2 frame dropouts, so hold stays off (default 0).
+
+Lower detection confidence (0.3, separate recording at 19:00): hand found 100% for every pose, but 11% of "no hand" frames got a ghost detection (palm 15, other 20, draw 3, hover 2 frames), and draw recall was lower (85.4% raw). Different recording, so not a clean comparison; kept at 0.5.
+
+The metric that matters: pen state. Only DRAW puts ink down; hover, other, palm and none all mean "pen up", so hover misread as other/palm is harmless. Pen-down recall / false pen-down rate (after 500 ms grace, gt=draw vs all other gt):
+
+| Run | Pen-down recall raw / deb | False pen-down raw / deb |
+|---|---|---|
+| run 1 (18:2x, dimmer) | 78.0% / 79.5% | 2.5% / 1.8% |
+| run 2 (18:58, defaults) | 92.8% / 95.4% | 1.4% / 0.9% |
+| run 3 (19:00, confidence 0.3) | 85.4% / 88.5% | 1.3% / 0.8% |
+
+Conclusions:
+- Same code and settings, run 1 -> run 2: pen-down recall 79.5% -> 95.4% (debounced). The gain came from conditions (light, steadier hand), not code — the same lesson as Day 1b.
+- angle3d needed calibration from data: with MediaPipe world landmarks an open, straight finger only reaches ~145 deg at the PIP (median: index 144, middle 144, ring 150, pinky 142), and curled ring/pinky in hover sit near 90 deg. The initial 160/140 guess therefore read every open palm as curled (palm 0%). Calibrated 130/110 gives the best hover (72.3% vs 67-68%), but the gain (~+4 pts hover, +1.5 pts mean) is within run-to-run noise of one ~400-frame recording, so the default stays distance; angle3d is available via `--finger-method angle3d`.
+- Decision: keep defaults (distance 1.15/1.0, confidence 0.5, hold 0, debounce 3). At 95% pen-down recall and <1% false pen-down, gestures are good enough for Day 2; further tuning has diminishing returns.
 
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
-2. **HOVER is detected only ~28% of the time** in the partial log, with 50 raw flickers/min. Suspects to check: the middle finger looks short in 2D when pointed toward the camera, so it reads as curled; with hysteresis off=1.0, the ring finger may stay "extended" once it was. Must fix before Day 2, because broken strokes poison every later accuracy number.
+2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
 3. **The dashboard UI raised the render median from 3.2 to 7.6 ms** (now mitigated with a cached background; worth re-measuring).
 4. **Camera driver settings (DSHOW) can persist across processes and the readback is unreliable, which confounded the before/after comparison**; fixed by benchmarking back to back and adding a brightness column.

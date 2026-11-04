@@ -6,12 +6,20 @@ Accuracy skips the first GRACE_MS of each labelled segment (the time your hand
 is still moving into the pose), so raw and debounced are compared fairly.
 Flicker = state changes per minute *within* a segment, ideally 0. Every flicker
 while drawing means a broken stroke.
+
+Extra columns (the first six are unchanged, so old numbers stay comparable):
+  Hand found %    = share of frames with raw != none (only for gt != none). Low means
+                    MediaPipe lost the hand (e.g. motion blur), not a finger-test error.
+  Acc. when found = raw accuracy over the frames where a hand was found: the finger
+                    test on its own.
+A confusion table (gt rows x raw predictions, counts after the grace period) follows.
 """
 import csv
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 GRACE_MS = 500
+PRED_ORDER = ["draw", "hover", "palm", "other", "none"]
 
 
 def segments(rows):
@@ -27,9 +35,23 @@ def segments(rows):
 
 
 def analyze(path):
-    with open(path, newline="") as f:
-        rows = list(csv.DictReader(f))
-    stats = defaultdict(lambda: {"n": 0, "raw_ok": 0, "deb_ok": 0, "raw_sw": 0, "deb_sw": 0, "ms": 0.0})
+    try:
+        with open(path, newline="") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+            fields = reader.fieldnames or []
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"\n### {path}\n\nCould not read this file as CSV ({e.__class__.__name__}). "
+              "Pass a gesture log: results/day1_gestures_*.csv")
+        return
+    if not {"t_ms", "gt", "raw", "debounced"} <= set(fields):
+        print(f"\n### {path}\n\nThis is not a gesture log (no 't_ms,gt,raw,debounced' columns); "
+              "pass results/day1_gestures_*.csv")
+        return
+
+    stats = defaultdict(lambda: {"n": 0, "raw_ok": 0, "deb_ok": 0, "raw_sw": 0, "deb_sw": 0, "ms": 0.0,
+                                 "found": 0, "found_ok": 0})
+    confusion = defaultdict(Counter)
     for seg in segments(rows):
         g = seg[0]["gt"]
         t0 = float(seg[0]["t_ms"])
@@ -44,14 +66,32 @@ def analyze(path):
             s["n"] += 1
             s["raw_ok"] += r["raw"] == g
             s["deb_ok"] += r["debounced"] == g
+            confusion[g][r["raw"]] += 1
+            if r["raw"] != "none":
+                s["found"] += 1
+                s["found_ok"] += r["raw"] == g
 
     print(f"\n### {path}\n")
-    print("| Gesture | Frames | Raw acc. | Debounced acc. | Raw flicker/min | Debounced flicker/min |")
-    print("|---|---|---|---|---|---|")
+    print("| Gesture | Frames | Raw acc. | Debounced acc. | Raw flicker/min | Debounced flicker/min "
+          "| Hand found % | Acc. when found |")
+    print("|---|---|---|---|---|---|---|---|")
     for g, s in sorted(stats.items()):
         n, mins = max(s["n"], 1), max(s["ms"] / 60000, 1e-9)
+        if g == "none":
+            found, acc_found = "-", "-"
+        else:
+            found = f"{s['found']/n:.1%}"
+            acc_found = f"{s['found_ok']/s['found']:.1%}" if s["found"] else "n/a"
         print(f"| {g} | {s['n']} | {s['raw_ok']/n:.1%} | {s['deb_ok']/n:.1%} | "
-              f"{s['raw_sw']/mins:.1f} | {s['deb_sw']/mins:.1f} |")
+              f"{s['raw_sw']/mins:.1f} | {s['deb_sw']/mins:.1f} | {found} | {acc_found} |")
+
+    preds = [p for p in PRED_ORDER if any(confusion[g][p] for g in confusion)]
+    preds += sorted({p for g in confusion for p in confusion[g]} - set(preds))
+    print(f"\nConfusion (raw, after {GRACE_MS} ms grace; rows = ground truth):\n")
+    print("| gt \\ raw | " + " | ".join(preds) + " |")
+    print("|---|" + "---|" * len(preds))
+    for g in sorted(confusion):
+        print(f"| {g} | " + " | ".join(str(confusion[g][p]) for p in preds) + " |")
 
 
 if __name__ == "__main__":
