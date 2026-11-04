@@ -31,9 +31,9 @@ First correct guess wins the round. Everything runs locally on the laptop CPU.
 Clean GitHub repo, strong README (problem, approach, results tables/charts, what went wrong, related work: iNNk, Outdraw.AI, Pictionary vs. AI), short demo video.
 
 ## 7-day plan
-- Day 1: tracking, gestures, drawing. DONE (Day 1b capture fix in progress).
-- Day 2: Quick, Draw! subset + shared rasterizer + first CNN.
-- Day 3: live guesses.
+- Day 1: tracking, gestures, drawing. DONE (1b capture investigation and 1c gesture tuning also done).
+- Day 2: Quick, Draw! subset + shared rasterizer + first CNN. DONE (92.8% test top-1).
+- Day 3: live guesses + 20 s rounds. DONE (CNN live, round logic, 16 rounds logged; STT is Day 5).
 - Day 4: smoothing, augmentation, air-vs-screen tests.
 - Day 5: stroke model, early-guess comparison, STT race.
 - Day 6: latency, ONNX, quantization.
@@ -58,18 +58,22 @@ Clean GitHub repo, strong README (problem, approach, results tables/charts, what
 - **`HandTracker` returns numpy (21,3) pixel coords**: backends can be swapped on Day 6 without touching game logic.
 
 ## Repo map
-- `day1_draw.py`: Day 1 app: camera loop, gestures, drawing, dashboard, label-key gesture logging, save to ndjson. (Day 1b, in progress: being changed for threaded capture.)
+- `day1_draw.py`: main app: threaded camera loop, gestures, drawing, dashboard, label-key gesture logging, live CNN guesses, 20 s round mode (`--model`, `--threads`), save to ndjson.
 - `analyze_day1.py`: gesture reliability from a labelled CSV (per-gesture accuracy + flicker/min, 500 ms grace).
 - `airdraw/hand_tracker.py`: MediaPipe HandLandmarker wrapper (Tasks API), downloads model to `models/` if missing.
 - `airdraw/gestures.py`: finger extension, gesture classification, hysteresis `GestureClassifier`, `Debouncer`.
 - `airdraw/drawing.py`: `Drawing` stroke storage (raw + display strokes), ndjson saving, Catmull-Rom rendering.
 - `airdraw/filters.py`: `OneEuroFilter`, `PointFilter` (display smoothing).
 - `airdraw/metrics.py`: `StageTimer` (per-stage latency, summary, markdown, CSV).
-- `airdraw/ui.py`: OpenCV dashboard (sliders, toggles, buttons, status, latency). (Day 1b, in progress: being changed for threaded capture.)
-- `airdraw/camera.py`: threaded camera reader, newest frame only. (Day 1b, in progress)
-- `bench_camera.py`: camera-alone benchmark, no processing. (Day 1b, in progress)
+- `airdraw/ui.py`: OpenCV dashboard (sliders, toggles, buttons, status, latency).
+- `airdraw/camera.py`: threaded camera reader, newest frame only.
+- `airdraw/classifier.py`: `LiveClassifier` (preprocess = simplify+RDP+rasterize, cnn forward, top-3), training-identical input path; stages `preprocess` and `cnn` timed.
+- `airdraw/game.py`: round state machine (20 s, AI locks at p >= 0.5 for 3 consecutive classifications, friend key, outcomes ai/friend/time_up/skipped).
+- `airdraw/categories.py`: reads `configs/categories.txt` (30 Quick, Draw! categories), shared by download, dataset build and the live app.
+- `bench_camera.py`: camera-alone benchmark, no processing.
 - `results/`: raw measurement CSVs (latency, gesture logs).
 - `NOTES.md`: engineering notes and tables that feed the README.
+- `data/air/`: the frozen air-drawing TEST set (never trained on). `data/air_rounds/`: drawings from live rounds, BIASED (the player adapts to the live guesses), NOT the test set; used only for round stats and preprocess-cost replay.
 - `models/`, `data/`: local only, gitignored.
 
 ## Conventions

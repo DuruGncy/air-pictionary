@@ -15,20 +15,12 @@ from pathlib import Path
 
 import numpy as np
 
+from airdraw.categories import read_categories
 from airdraw.strokes import load_ndjson, prepare, rasterize
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data" / "quickdraw"
 SPLITS = ("train", "val", "test")
-
-
-def read_categories(path: Path) -> list[str]:
-    names = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            names.append(line)
-    return names
 
 
 def ndjson_path(name: str, data_dir: Path = DATA) -> Path:

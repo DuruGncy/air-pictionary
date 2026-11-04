@@ -1,8 +1,14 @@
-"""Day 1: draw in the air with your index finger.
+"""Air Pictionary: draw in the air with your index finger, the Day 2 CNN guesses live (Day 3).
 
 Gestures:  index only = draw | index+middle = move without drawing | open palm (hold) = clear
-Keys:      s = save drawing (needs a label)   u = undo stroke   c = clear   q/Esc = quit
+Keys:      s = save drawing (needs a label that is in configs/categories.txt)
+           u = undo stroke   c = clear   q/Esc = quit
            [ / ] = thinner / thicker brush    b = next colour   (display only, saved data is raw)
+Rounds:    n = new round (random target, clears the drawing)   y = friend guessed it   x = skip
+           The AI wins when the target is its top-1 guess with p >= --threshold for
+           --lock-frames consecutive classifications; otherwise time runs out after
+           --round-seconds. Finished rounds (not skipped) are saved to --rounds-out, never to
+           data/air (the frozen test set).
 Gesture eval (ground truth while you hold a pose):
            1 = draw  2 = hover  3 = palm  4 = no hand  0 = stop labelling
 
@@ -17,6 +23,8 @@ Examples:
   python day1_draw.py --debounce 1         # no debouncing (for the comparison)
   python day1_draw.py --no-smooth          # show the raw, unfiltered line
   python day1_draw.py --no-hysteresis      # Day 1 single-threshold finger detection
+  python day1_draw.py --no-classifier      # without the CNN (results tag _nocls)
+  python day1_draw.py --threads 1          # CNN with one torch thread (tag _cls_threads1)
 
 Capture before/after (each change measurable on its own; results are tagged per config):
   1) python day1_draw.py --fourcc none --fps 0 --capture sync   # Day 1 baseline
@@ -35,6 +43,7 @@ debouncing can be compared offline with eval_gestures_offline.py (no re-recordin
 import argparse
 import csv
 import json
+import random
 import time
 from collections import deque
 from pathlib import Path
@@ -43,14 +52,16 @@ import cv2
 import numpy as np
 
 from airdraw.camera import SyncCamera, ThreadedCamera, format_reported, open_camera
+from airdraw.categories import read_categories
 from airdraw.drawing import Drawing, append_ndjson, render_strokes
 from airdraw.filters import PointFilter
+from airdraw.game import PLAYING, Game
 from airdraw.gestures import INDEX_TIP, METHODS, Debouncer, Gesture, GestureClassifier
 from airdraw.hand_tracker import HandTracker
 from airdraw.metrics import StageTimer
 from airdraw.ui import STATE_COLORS, Dashboard
 
-WINDOW = "Air Pictionary - Day 1"
+WINDOW = "Air Pictionary"
 CLEAR_HOLD_MS = 1000
 BRUSH_COLORS = [(0, 0, 255), (255, 80, 0), (0, 170, 0), (20, 20, 20), (0, 140, 255)]  # BGR
 # Keys map to the same action names the dashboard buttons send.
@@ -58,7 +69,11 @@ KEY_ACTIONS = {
     ord("q"): "quit", 27: "quit", ord("c"): "clear", ord("u"): "undo", ord("s"): "save",
     ord("["): "thinner", ord("]"): "thicker", ord("b"): "colour", ord("0"): "gt:off",
     ord("1"): "gt:draw", ord("2"): "gt:hover", ord("3"): "gt:palm", ord("4"): "gt:none",
+    ord("n"): "round:new", ord("y"): "round:friend", ord("x"): "round:skip",
 }
+MESSAGE_MS = 3000  # how long a status message stays on screen
+ROUND_CSV_COLS = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms",
+                  "frac_points_first_correct", "n_points", "top1_final", "p_top1_final"]
 
 
 WARMUP_FRAMES = 30  # same as StageTimer.summary(skip_first): model init, auto exposure
@@ -93,7 +108,22 @@ def main():
     ap.add_argument("--hold-frames", type=int, default=0,
                     help="bridge hand dropouts of up to N frames by reusing the last gesture "
                          "(no stroke points are added for held frames); 0 = off")
+    ap.add_argument("--model", type=Path, default=Path("models/cnn_28.pt"), help="Day 2 CNN checkpoint")
+    ap.add_argument("--no-classifier", action="store_true", help="no live guesses and no rounds")
+    ap.add_argument("--threshold", type=float, default=0.5,
+                    help="AI wins when the target is its top-1 guess with p >= this ...")
+    ap.add_argument("--lock-frames", type=int, default=3,
+                    help="... for this many consecutive classifications")
+    ap.add_argument("--round-seconds", type=float, default=20, help="round length")
+    ap.add_argument("--threads", type=int, default=None,
+                    help="torch intra-op threads for the CNN (default: torch default)")
+    ap.add_argument("--rounds-out", type=Path, default=Path("data/air_rounds"),
+                    help="where finished round drawings go (never data/air: that is the frozen test set)")
     args = ap.parse_args()
+    if not args.no_classifier and not args.model.exists():
+        ap.error(f"model {args.model} not found (train it with train_cnn.py, or use --no-classifier)")
+    if args.rounds_out.resolve() == args.out.resolve():
+        ap.error("--rounds-out must differ from --out: round drawings must not enter the frozen test set")
     fourcc = None if args.fourcc.lower() == "none" else args.fourcc
     fps_req = args.fps or None
 
@@ -102,6 +132,15 @@ def main():
     print(f"requested: fourcc={fourcc or 'default'} fps={fps_req or 'default'} capture={args.capture}")
     print(format_reported(reported))
     timer = StageTimer()
+    categories = read_categories()
+    cnn, game = None, None  # live doodle classifier + round logic (None with --no-classifier)
+    if not args.no_classifier:
+        from airdraw.classifier import LiveClassifier  # imports torch: only when needed
+        cnn = LiveClassifier(args.model, k=3, threads=args.threads, timer=timer)
+        game = Game(cnn.class_names, duration_ms=args.round_seconds * 1000, threshold=args.threshold,
+                    lock_frames=args.lock_frames)
+        print(f"classifier: {args.model} ({len(cnn.class_names)} classes, {cnn.size}x{cnn.size})")
+    rng = random.Random()
     classifier = GestureClassifier(hysteresis=not args.no_hysteresis, method=args.finger_method)
     debouncer = Debouncer(args.debounce)
     drawing = Drawing()
@@ -124,6 +163,10 @@ def main():
     # Dropout bridging (--hold-frames): last real gesture and frames held since the last detection.
     last_raw, last_cursor, missed = Gesture.NONE, None, None
     saved, fps_loop = 0, 0.0
+    guesses = [] if cnn else None  # latest top-3 [(name, prob)]; None = classifier disabled
+    cls_version = drawing.version  # Drawing.version at the last classification
+    n_classified, rounds_saved = 0, 0
+    message, message_until = None, 0.0
     t_ends = deque(maxlen=FPS_WINDOW + 1)  # wall-clock end of recent iterations
     cam_fps, t_cam_fps = None, 0.0
     n_frames, n_warm, t_warm = 0, 0, None
@@ -134,10 +177,17 @@ def main():
     def add_point(x, y, t):
         drawing.add_point(x, y, t, display=pen_filter(x, y, t))
 
-    def save(w, h):
+    def show_message(msg, now):
+        nonlocal message, message_until
+        message, message_until = msg, now + MESSAGE_MS
+        print(msg)
+
+    def save(w, h, now):
         nonlocal saved
         if not dash.label:
             print("Type a label in the dashboard (or start with --label <category>) to save drawings.")
+        elif dash.label not in categories:  # a typo would silently create a new class file
+            show_message(f"label '{dash.label}' not in categories", now)
         elif drawing.is_empty():
             print("Nothing to save.")
         else:
@@ -149,6 +199,28 @@ def main():
             saved += 1
             print(f"Saved {dash.label} #{saved} ({len(rec['drawing'])} strokes)")
             drawing.clear()
+
+    def flush_rounds(w, h):
+        """Save the drawing of every round that just ended (skipped rounds and empty drawings are not saved).
+
+        Round drawings go to --rounds-out, never to data/air: they stop when the AI locks or time
+        runs out (truncated, and biased towards what the CNN already recognizes).
+        """
+        nonlocal rounds_saved
+        for r in game.pop_finished():
+            print(f"Round over: target={r['target']!r} outcome={r['outcome']} "
+                  f"t_lock_ms={r['t_lock_ms']} top1={r['top1_final']}")
+            if r["outcome"] == "skipped" or drawing.n_points() == 0:
+                continue
+            meta = {k: v for k, v in r.items() if k not in ("target", "outcome")}
+            # Stroke t values count from the first point; guess_history / t_lock_ms from round start.
+            t_draw_start = round(drawing._t0 - game.t_start, 1) if drawing._t0 is not None else None
+            rec = drawing.to_record(r["target"], (w, h), mode="round", round_outcome=r["outcome"],
+                                    t_draw_start_ms=t_draw_start, model=str(args.model), **meta,
+                                    debounce=debouncer.k, hysteresis=classifier.hysteresis,
+                                    finger_method=classifier.method, hold_frames=args.hold_frames)
+            append_ndjson(rec, args.rounds_out / f"{r['target']}.ndjson")
+            rounds_saved += 1
 
     with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
                      min_track=args.min_track) as tracker:
@@ -262,6 +334,21 @@ def main():
                     lm_log["raw"].append(raw.value)
                     lm_log["hand"].append(hand)
 
+            # Live guesses: outside the "logic" timer so preprocess / cnn are their own stages, and
+            # only when the drawing changed since the last classification (Drawing.version).
+            if cnn is not None:
+                if drawing.version != cls_version:
+                    cls_version = drawing.version
+                    n_pts = drawing.n_points()
+                    guesses = cnn.classify(drawing.all_strokes()) if n_pts else []
+                    n_classified += 1 if n_pts else 0
+                    if game.state == PLAYING:
+                        game.update(now_ms, guesses, n_pts)
+                game.tick(now_ms)
+                flush_rounds(w, h)
+            if message is not None and now_ms > message_until:
+                message = None
+
             with timer.time("render"):
                 render_strokes(frame, drawing.display_strokes())
                 if cursor:
@@ -273,6 +360,7 @@ def main():
                     state=state, raw=raw, ext=classifier.last_ext, palm_frac=palm_frac, gt=gt,
                     saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
                     cam_fps=cam_fps, latency={st: timer.recent(st) for st in timer.samples},
+                    guesses=guesses, round=game.info(now_ms) if game else None, message=message,
                 ))
                 cv2.imshow(WINDOW, canvas)
                 key = cv2.waitKey(1) & 0xFF
@@ -310,11 +398,28 @@ def main():
                 elif action == "colour":
                     s["brush"] = (s["brush"] + 1) % len(BRUSH_COLORS)
                 elif action == "save":
-                    save(w, h)
+                    save(w, h, now_ms)
+                elif action.startswith("round:") and game is None:
+                    show_message("rounds need the classifier (started with --no-classifier)", now_ms)
+                elif action == "round:new":
+                    game.start(now_ms, rng)  # a round still playing ends as "skipped" (not saved)
+                    flush_rounds(w, h)
+                    # Cleared at the START of a round, not at the end, so the result banner still
+                    # shows the finished drawing.
+                    drawing.clear()
+                    pending.clear()
+                    tail.clear()
+                    print(f"New round: draw '{game.target}'")
+                elif action == "round:friend":
+                    game.friend_guessed(now_ms)
+                elif action == "round:skip":
+                    game.skip(now_ms)
                 elif action == "gt:off":
                     gt = None
                 elif action.startswith("gt:"):
                     gt = Gesture(action[3:])
+            if game is not None:
+                flush_rounds(w, h)  # save before the next frame can change the drawing
 
     t_stop = time.perf_counter()
     cstats = cam.stats()
@@ -331,9 +436,27 @@ def main():
            + (f"_pres{args.min_presence:g}" if args.min_presence != 0.5 else "")
            + (f"_track{args.min_track:g}" if args.min_track != 0.5 else "")
            + (f"_{args.finger_method}" if args.finger_method != "distance" else "")
-           + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")).lower()
+           + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")
+           + (("_cls" + (f"_threads{args.threads}" if args.threads else "")) if cnn else "_nocls")).lower()
     timer.save_csv(args.results / f"day1_latency_{tag}.csv")
     print("\n" + timer.to_markdown())
+    if cnn is not None:
+        print(f"\nClassifications: {n_classified} over {n_frames} frames (only when the drawing changed)")
+    if game is not None and game.rounds:
+        rpath = args.results / f"day3_rounds_{tag}.csv"
+        with open(rpath, "w", newline="") as f:
+            wr = csv.writer(f)
+            wr.writerow(ROUND_CSV_COLS)
+            for r in game.rounds:
+                wr.writerow(["" if r[c] is None else (f"{r[c]:.4f}" if isinstance(r[c], float) else r[c])
+                             for c in ROUND_CSV_COLS])
+        outc = [r["outcome"] for r in game.rounds]
+        locks = [r["t_lock_ms"] for r in game.rounds if r["t_lock_ms"] is not None]
+        med_lock = f"{np.median(locks) / 1000:.1f} s" if locks else "n/a"
+        print(f"Rounds: {len(outc)} | AI wins {outc.count('ai')} | friend wins {outc.count('friend')} "
+              f"| time up {outc.count('time_up')} | skipped {outc.count('skipped')} "
+              f"| median t_lock {med_lock}")
+        print(f"Round log: {rpath}  ({rounds_saved} round drawings saved to {args.rounds_out})")
 
     # Capture summary (steady state: counters were reset after the warm-up frames).
     loop_fps = (n_frames - n_warm) / (t_stop - t_warm) if t_warm and t_stop > t_warm else None

@@ -1,0 +1,5 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final
+tree,ai,6607.7000,6495.9000,6607.7000,0.9636,55,tree,0.5177
+bird,ai,16304.7000,3552.1000,16304.7000,0.0483,145,bird,0.5323
+eye,ai,6687.2000,4703.0000,6687.2000,0.6429,56,eye,0.9294
+pear,ai,4383.9000,4031.7000,4383.9000,0.7600,25,pear,0.7470

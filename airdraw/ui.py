@@ -34,9 +34,15 @@ STATE_COLORS = {
 LEFT_W, RIGHT_W, HEADER_H, FOOTER_H, PAD = 270, 300, 40, 64, 12
 MIN_BODY_H = 580
 DEFAULT_HINT = "Hover a setting to see what it does. Changes apply instantly, no restart needed."
-LATENCY_STAGES = [("capture", "capture"), ("frame_age", "age"), ("hand_tracking", "tracking"),
+LATENCY_STAGES = [("capture", "capture"), ("frame_age", "age"), ("hand_tracking", "track"),
+                  ("preprocess", "prep"), ("cnn", "cnn"),
                   ("logic", "logic"), ("render", "render"), ("frame_total", "frame")]
-KEYS_HELP = "s save   u undo   c clear   [ ] brush size   b colour   1-4 GT label   0 GT off   q quit"
+KEYS_HELP = ("s save  u undo  c clear  [ ] size  b colour  1-4 GT  0 GT off  "
+             "n round  y friend  x skip  q quit")
+GUESS_BAR, TARGET_COL, LOCK_COL = (200, 160, 110), (110, 200, 90), (80, 80, 235)
+RESULT_TEXT = {"ai": "AI got it: {t}", "friend": "Friend got it: {t}",
+               "time_up": "Time's up! It was {t}", "skipped": "Skipped"}
+RESULT_COL = {"ai": (60, 60, 200), "friend": (60, 150, 60), "time_up": (40, 120, 220), "skipped": (110, 100, 95)}
 PIPELINE = ("Each frame: camera -> MediaPipe hand landmarks -> which fingers are extended -> "
             "gesture -> debounce -> pen up/down. Saved strokes are the raw fingertip points; "
             "smoothing only changes what you see.")
@@ -352,25 +358,73 @@ class Dashboard:
         img[cy:cy + h, cx:cx + w] = frame
         cv2.rectangle(img, (cx - 2, cy - 2), (cx + w + 1, cy + h + 1), STATE_COLORS[info["state"]], 2)
         help_text = hot.help if hot is not None and hot.help else DEFAULT_HINT
-        for i, line in enumerate(wrap(help_text, w - 8)[:3]):
-            text(img, line, (cx + 4, cy + h + 26 + i * 20), color=TEXT if hot is not None else MUTED)
+        msg = info.get("message")
+        hy = cy + h + 26
+        if msg:
+            text(img, msg, (cx + 4, hy), 0.55, WARN, 2)
+            hy += 22
+        for i, line in enumerate(wrap(help_text, w - 8)[:2 if msg else 3]):
+            text(img, line, (cx + 4, hy + i * 20), color=TEXT if hot is not None else MUTED)
+        self._draw_banner(img, info.get("round"), cx, cy, w, h)
 
         self._draw_left(img, info, hot)
         self._draw_right(img, info, hot)
         self._draw_footer(img, info)
         return img
 
+    def _draw_banner(self, img, rnd, cx, cy, w, h):
+        if not rnd or rnd.get("state") != "result" or rnd.get("result") not in RESULT_TEXT:
+            return
+        res = rnd["result"]
+        msg = RESULT_TEXT[res].format(t=(rnd.get("target") or "?").upper())
+        sh = 64
+        y0 = cy + h // 2 - sh // 2
+        roi = img[y0:y0 + sh, cx:cx + w]
+        cv2.addWeighted(roi, 0.35, np.full_like(roi, RESULT_COL[res]), 0.65, 0, dst=roi)
+        scale = 1.0
+        while scale > 0.5 and text_w(msg, scale, 2) > w - 24:
+            scale -= 0.1
+        text(img, msg, (cx + (w - text_w(msg, scale, 2)) // 2, y0 + sh // 2 + int(10 * scale)),
+             scale, (255, 255, 255), 2)
+
     def _draw_header(self, img, info):
-        text(img, "AIR PICTIONARY", (PAD, 27), 0.65, ACCENT, 2)
-        text(img, "day 1  -  draw in the air with your index finger", (PAD + 190, 26), color=MUTED)
+        text(img, "Air Pictionary", (PAD, 27), 0.65, ACCENT, 2)
         w, h = self._cam
         right = f"camera {w}x{h}"
+        rx = self.W - PAD - text_w(right)
         if info["gt"] is not None:
             rec = f"REC ground truth = {info['gt'].value}"
             rx = self.W - PAD - text_w(rec) - text_w(right) - 40
             cv2.circle(img, (rx - 12, 21), 6, BAD, -1, AA)
             text(img, rec, (rx, 26), color=TEXT)
+            rx -= 24
         text(img, right, (self.W - PAD - text_w(right), 26), color=MUTED)
+
+        rnd = info.get("round")
+        x = PAD + text_w("Air Pictionary", 0.65, 2) + 30
+        if not rnd:
+            text(img, "draw in the air with your index finger", (x, 26), color=MUTED)
+            return
+        score = f"AI {rnd.get('score_ai', 0)} : {rnd.get('score_friend', 0)} Friend"
+        if rnd.get("state") == "playing":
+            tl, dur = max(0.0, rnd.get("time_left", 0.0)), max(1e-6, rnd.get("duration", 20.0))
+            tgt = f"DRAW: {(rnd.get('target') or '?').upper()}"
+            text(img, tgt, (x, 27), 0.65, TEXT, 2)
+            x += text_w(tgt, 0.65, 2) + 16
+            col = BAD if tl < 5 else WARN if tl < 10 else GOOD
+            bw = 150
+            box(img, (x, 12, bw, 16), RAISED, LINE)
+            box(img, (x, 12, max(1, int(bw * min(1.0, tl / dur))), 16), col)
+            x += bw + 8
+            secs = f"{tl:.1f}s"
+            text(img, secs, (x, 26), 0.5, col, 1)
+            x += text_w(secs, 0.5) + 24
+        else:
+            hint = "press n for a round"
+            text(img, hint, (x, 26), color=MUTED)
+            x += text_w(hint) + 24
+        sx = min(x, rx - 24 - text_w(score, 0.5, 1) - 12)
+        text(img, score, (sx, 26), 0.5, TEXT, 1)
 
     def _section(self, img, title, x, y):
         text(img, title, (x, y), 0.42, ACCENT)
@@ -415,17 +469,8 @@ class Dashboard:
         text(img, f"strokes on canvas: {info['strokes']}", (x, y), color=MUTED)
 
         y += 30
-        self._section(img, "HOW IT WORKS", x, y)
-        y += 8
-        for g, pose, effect in LEGEND:
-            y += 20
-            cv2.circle(img, (x + 6, y - 4), 6, STATE_COLORS[g], -1, AA)
-            text(img, pose, (x + 20, y))
-            text(img, effect, (x + w - text_w(effect), y), color=MUTED)
-        y += 10
-        for line in wrap(PIPELINE, w, 0.4):
-            y += 17
-            text(img, line, (x, y), 0.4, MUTED)
+        self._section(img, "AI GUESSES", x, y)
+        self._draw_guesses(img, info, x, y + 8, w)
 
         # Dataset block (rects come from _layout)
         lf = self.label_field
@@ -438,6 +483,35 @@ class Dashboard:
         saved = f"saved {info['saved']}"
         text(img, saved, (fx + fw - text_w(saved) - 8, fy + 20), color=MUTED)
         self.save_btn.draw(img, enabled=bool(self.label), hot=hot is self.save_btn)
+
+    def _draw_guesses(self, img, info, x, y, w):
+        guesses = info.get("guesses")
+        rnd = info.get("round") or {}
+        if guesses is None:
+            text(img, "classifier off", (x, y + 22), color=MUTED)
+            return
+        if not guesses:
+            text(img, "draw something...", (x, y + 22), color=MUTED)
+            return
+        target = (rnd.get("target") or "").lower() if rnd.get("state") == "playing" else ""
+        for i, (name, p) in enumerate(guesses[:3]):
+            is_t = bool(target) and name.lower() == target
+            ry = y + i * 42
+            if is_t:
+                box(img, (x - 4, ry, w + 8, 40), RAISED)
+            text(img, name, (x, ry + 16), 0.5, TARGET_COL if is_t else TEXT)
+            ps = f"{p * 100:.0f}%"
+            text(img, ps, (x + w - text_w(ps, 0.5), ry + 16), 0.5, MUTED if not is_t else TARGET_COL)
+            box(img, (x, ry + 24, w, 10), BG, LINE)
+            box(img, (x, ry + 24, max(1, int(w * min(1.0, max(0.0, p)))), 10),
+                TARGET_COL if is_t else GUESS_BAR)
+        ly = y + 3 * 42 + 4
+        if rnd.get("ai_locked"):
+            lock = f"AI: {guesses[0][0]}!"
+            box(img, (x, ly, w, 28), LOCK_COL)
+            text(img, lock, (x + (w - text_w(lock, 0.6, 2)) // 2, ly + 20), 0.6, (255, 255, 255), 2)
+        elif target and not any(n.lower() == target for n, _ in guesses[:3]):
+            text(img, "target not in top 3", (x, ly + 14), 0.42, MUTED)
 
     def _draw_right(self, img, info, hot):
         for title, hx, hy in self._headers:
@@ -477,7 +551,7 @@ class Dashboard:
                 color = GOOD if v > 28 else WARN if v > 20 else BAD
             else:
                 color = TEXT
-            s = f"{v:.1f} {unit}".strip()
+            s = f"{v:.1f}"
             text(img, s, (r[0] + cw - 8 - text_w(s, 0.5), y0 + 21), 0.5, color)
-        text(img, "latency: rolling median of the last 60 frames", (PAD, y0 + 50), 0.4, MUTED)
+        text(img, "latency (ms): rolling median of the last 60 frames", (PAD, y0 + 50), 0.4, MUTED)
         text(img, KEYS_HELP, (self.W - PAD - text_w(KEYS_HELP, 0.4), y0 + 50), 0.4, MUTED)

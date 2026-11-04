@@ -24,23 +24,18 @@ Usage:
 import argparse
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as a script from scripts/
+from airdraw.categories import read_categories  # noqa: E402
 
 BASE = "https://storage.googleapis.com/quickdraw_dataset/full/simplified/"
 RETRIES = 3
-
-
-def read_categories(path):
-    cats = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith("#"):
-                cats.append(line)
-    return cats
 
 
 def count_lines(path):

@@ -24,6 +24,10 @@ class Drawing:
         self._current = None
         self._current_display = None
         self._t0 = None
+        # Bumped by every change that can alter all_strokes() (add_point, pen_up, undo, clear), so
+        # the live classifier can skip frames where nothing changed. A counter, not a (strokes,
+        # points) signature: undo + redraw back to the same counts must still count as a change.
+        self.version = 0
 
     @property
     def is_drawing(self) -> bool:
@@ -49,28 +53,37 @@ class Drawing:
         dx, dy = display if display is not None else (x, y)
         self._current_display[0].append(float(dx))
         self._current_display[1].append(float(dy))
+        self.version += 1
 
     def pen_up(self):
         # Drop 1-point strokes: they are almost always gesture glitches.
         if self._current is not None and len(self._current[0]) >= 2:
             self.strokes.append(self._current)
             self._display.append(self._current_display)
+        if self._current is not None:
+            self.version += 1  # a dropped 1-point stroke disappears from all_strokes()
         self._current = self._current_display = None
 
     def undo(self):
         if self._current is not None:
             self._current = self._current_display = None
+            self.version += 1
         elif self.strokes:
             self.strokes.pop()
             self._display.pop()
+            self.version += 1
 
     def clear(self):
         self.strokes, self._current, self._t0 = [], None, None
         self._display, self._current_display = [], None
+        self.version += 1
 
     def all_strokes(self):
         """Raw strokes (what gets saved)."""
         return self.strokes + ([self._current] if self._current else [])
+
+    def n_points(self) -> int:
+        return sum(len(s[0]) for s in self.all_strokes())
 
     def display_strokes(self):
         """Smoothed strokes with style (what gets drawn)."""

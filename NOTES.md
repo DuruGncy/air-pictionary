@@ -218,8 +218,96 @@ The 4 worst pairs are exactly the deliberately confusable ones; apple/pear is mo
 ### Next
 The air-drawing TEST set (frozen, never trained on) must be recorded by the user. Day 3 runs the CNN live with top-3 + 20 s timer.
 
+## Day 3: live guesses and rounds
+
+What was added: `airdraw/classifier.py` (`LiveClassifier`: simplify + RDP + rasterize = stage `preprocess`, CNN forward = stage `cnn`, top-3 softmax), `airdraw/game.py` (20 s round; the AI "locks" when top-1 is the target with p >= 0.5 for 3 consecutive classifications; the friend wins via key `y`, no speech yet) and a round mode in `day1_draw.py`. The classifier only runs on frames where the drawing changed (`Drawing.version`). Model: Day 2 `models/cnn_28.pt` (30 classes, no augmentation), torch default threads.
+
+Rounds are saved to `data/air_rounds/*.ndjson` (with `guess_history`). They are BIASED (the player sees the live guesses and adapts the drawing to them), so they are NOT the frozen air test set; that stays `data/air/` (27 drawings, never used for training).
+
+### Table E: End-to-end latency, 4 configs (median / p95 ms, first 30 samples skipped)
+
+Same code except the classifier; DSHOW + MJPG/30 request (driver stays on YUY2), 640x480, auto exposure. Runs: Day 1c baseline 18:58; threaded cls ~20:57-21:02 (incl. 12 rounds); threaded nocls 21:02-21:10; sync cls 21:11-21:12 (incl. 4 rounds).
+
+| Config | n frames | Loop fps | Camera fps | Dropped | frame_total | capture | hand_tracking | logic | render | preprocess | cnn | Frames with a classification |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Day 1c baseline, threaded, no cls | 1579 | 16.6 | 15.7 | 0% (0/1579) | 63.6 / 65.7 | 34.6 / 38.7 | 19.4 / 23.4 | 0.2 / 0.2 | 6.3 / 11.8 | - | - | - |
+| threaded, no cls | 8171 | 16.6 | 15.6 | 0.32% (26/8197) | 63.6 / 65.6 | 35.3 / 39.0 | 19.6 / 34.6 | 0.1 / 0.2 | 6.4 / 9.7 | - | - | - |
+| threaded, cls | 5144 | 16.6 | 15.7 | 0.23% (12/5156) | 63.5 / 68.6 | 31.0 / 38.6 | 22.0 / 40.9 | 0.1 / 0.2 | 7.1 / 9.6 | 2.3 / 7.2 | 1.2 / 1.5 | 33.2% (1716/5174) |
+| sync, cls | 1184 | 16.6 | 15.6 | 0% (0/1184) | 63.6 / 68.6 | 30.3 / 38.6 | 22.0 / 40.5 | 0.1 / 0.2 | 7.1 / 9.1 | 2.6 / 5.6 | 1.2 / 1.5 | 32.7% (397/1214) |
+
+The last column is raw sample counts (n preprocess / n frame_total, warm-up included). Extra numbers (post warm-up): frame_total p99 81.4 (nocls) / 82.4 (threaded cls) / 82.3 (sync cls) ms; frames over 80 ms: 1.3% / 2.1% / 2.0%. One-off stalls of 1196 ms (nocls) and 829 ms (threaded cls). Mean hand_tracking: 20.8 (baseline) / 21.5 (nocls) / 24.3 (threaded cls) / 25.1 (sync cls) ms. Classifier cost per classification (mean): preprocess 3.1 ms + cnn 1.3 ms (preprocess = 70%); amortised over all frames 1.4 ms/frame. Duplicates 0 in all runs; frame_age median 0.1 ms (threaded).
+
+### Table F: Preprocess cost vs drawing size (replay)
+
+Method: the 43 drawings in `data/air` (27) and `data/air_rounds` (16), median 156 points (range 19-361). Each is replayed progressively: `LiveClassifier.classify` on the first k points for k = 10, 20, ... plus the full drawing (699 prefixes), 3 repeats per prefix (median kept), 20 warm-up calls. Offline (no camera, no MediaPipe running), so absolute numbers are slightly lower than live under CPU contention.
+
+| Points | Prefixes | preprocess median / p95 (ms) | preprocess max (ms) | cnn median (ms) |
+|---|---|---|---|---|
+| 1-50 | 207 | 2.3 / 3.7 | 5.6 | 1.3 |
+| 51-100 | 169 | 3.8 / 6.2 | 7.8 | 1.4 |
+| 101-150 | 138 | 5.1 / 8.1 | 10.6 | 1.5 |
+| 151-200 | 89 | 6.2 / 10.9 | 13.4 | 1.4 |
+| 201-250 | 48 | 7.6 / 11.9 | 13.3 | 1.5 |
+| 251-300 | 29 | 7.7 / 16.2 | 16.9 | 1.5 |
+| 301-400 | 19 | 10.5 / 18.5 | 19.5 | 1.6 |
+
+Linear fit over all prefixes: preprocess ~ 1.6 ms + 0.030 ms per point; cnn flat at 1.3-1.6 ms. On the 7 drawings over 250 points, `prepare` (align, scale, resample, RDP) takes 4.6 ms and `rasterize` 1.1 ms, so simplification, not drawing the 28x28 image, dominates.
+
+### Table G: Rounds (16 rounds, 2 sessions)
+
+Rounds 1-12: threaded session; 13-16: sync session. `t_first_correct` = first time top-1 was the target (round clock, includes the pause before the first pen-down); "after draw start" subtracts `t_draw_start_ms`. `t_lock` = AI win time.
+
+| # | Run | Target | Outcome | Round time (s) | t_first_correct (s) | t_lock (s) | First correct after draw start (s) | % points at first correct | Points | AI final top-1 (p) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | threaded | dog | ai | 12.3 | 12.2 | 12.3 | 6.0 | 98% | 103 | dog (0.70) |
+| 2 | threaded | cat | time_up | 20.0 | 16.7 | - | 14.7 | 78% | 245 | bird (0.42) |
+| 3 | threaded | crown | ai | 8.5 | 8.4 | 8.5 | 3.1 | 96% | 54 | crown (0.83) |
+| 4 | threaded | cloud | time_up | 20.0 | - | - | - | - | 182 | umbrella (0.98) |
+| 5 | threaded | eyeglasses | ai | 8.0 | 6.9 | 8.0 | 2.4 | 69% | 59 | eyeglasses (0.92) |
+| 6 | threaded | cloud | ai | 6.0 | 5.9 | 6.0 | 3.4 | 96% | 52 | cloud (0.70) |
+| 7 | threaded | smiley face | ai | 7.5 | 5.2 | 7.5 | 2.1 | 51% | 41 | smiley face (0.88) |
+| 8 | threaded | cup | ai | 5.8 | 4.6 | 5.8 | 1.2 | 50% | 40 | cup (0.64) |
+| 9 | threaded | eyeglasses | friend | 14.1 | 4.7 | - | 0.8 | 56% | 27 | moon (0.79) |
+| 10 | threaded | crown | ai | 12.7 | 7.6 | 12.7 | 4.9 | 46% | 156 | crown (0.71) |
+| 11 | threaded | moon | ai | 5.3 | 4.3 | 5.3 | 0.1 | 16% | 19 | moon (0.85) |
+| 12 | threaded | cat | ai | 19.9 | 19.7 | 19.9 | 16.8 | 99% | 199 | cat (0.83) |
+| 13 | sync | tree | ai | 6.6 | 6.5 | 6.6 | 3.1 | 96% | 55 | tree (0.52) |
+| 14 | sync | bird | ai | 16.3 | 3.6 | 16.3 | 0.4 | 5% | 145 | bird (0.53) |
+| 15 | sync | eye | ai | 6.7 | 4.7 | 6.7 | 2.1 | 64% | 56 | eye (0.93) |
+| 16 | sync | pear | ai | 4.4 | 4.0 | 4.4 | 1.1 | 76% | 25 | pear (0.75) |
+
+| Scope | Rounds | AI wins | Friend wins | Time up | AI win rate | Median t_lock (s) | Median % points at first correct |
+|---|---|---|---|---|---|---|---|
+| threaded | 12 | 9 | 1 | 2 | 75% | 8.0 | 69% (n=11) |
+| sync | 4 | 4 | 0 | 0 | 100% | 6.6 | 70% (n=4) |
+| all | 16 | 13 | 1 | 2 | 81% | 7.5 | 69% (n=15) |
+
+Median time from first drawn point to first-correct (AI-win rounds): 2.4 s. Median gap first-correct to lock: 1.0 s (max 12.8 s, round 14: right after 7 points, then p stayed below 0.5 or flickered until 16.3 s).
+
+The 3 rounds without an AI win:
+- cloud (round 4, time up): never top-1 correct; AI said umbrella at p = 0.98 (confidently wrong). A second cloud round was won in 6.0 s.
+- cat (round 2, time up): top-1 correct at 16.7 s (78% of points) but never held p >= 0.5 for 3 classifications; final guess bird, p = 0.42. A second cat round was won at 19.9 s, 0.1 s before the limit.
+- eyeglasses (round 9, friend won at 14.1 s): the AI was top-1 correct at 4.7 s (15 of 27 points), then switched to moon (p = 0.79) and never locked.
+
+### Day 3 interpretation
+- **The classifier does not cost FPS here, but these runs cannot show it.** All four configs are camera-limited at 15.6-15.7 fps (64 ms period; auto exposure again, see Day 1b): loop fps is 16.6 and frame_total median 63.5-63.6 ms in all four. Busy time per frame with the classifier on is about hand_tracking 22.0 + render 7.1 + logic 0.1 + 1.4 amortised classifier = ~31 ms, ~48% of the 64 ms period; the rest is capture wait (35.3 -> 31.0 ms with the classifier on, which is where the added work was absorbed). At a 30 fps camera (33 ms period) the same ~31 ms leaves ~2 ms headroom, so that is where the classifier cost, and threading, would start to matter. Not measured; needs a fixed-exposure run.
+- **Threaded vs sync: no difference, again.** frame_total 63.5 vs 63.6 ms, p95 68.6 vs 68.6, loop fps 16.6 vs 16.6, dropped 0.23% vs 0%. Same reason as Day 1b: processing (~31 ms) still fits inside the camera period (64 ms). The sync run is short (n=1184, 73 s), so small differences would be invisible anyway. The Day 1b deferred question stays open until a 30 fps run.
+- **Preprocessing, not the CNN, is the classifier cost.** Live: preprocess 2.3 ms median (mean 3.1) vs cnn 1.2 ms; preprocess grows with drawing size (1.6 ms + 0.03 ms/point; 10.5 ms median and 18.5 p95 at 300+ points) while cnn stays flat. About 70% of classifier time is preprocess and ~80% of that is the Python simplification. For Day 6, optimise the stroke preprocessing (incremental simplification, or classify less often for long drawings) and not only ONNX for a 1.3 ms CNN. The worst case measured (19.5 ms at 361 points) fits the 64 ms period but would be ~60% of a 33 ms budget.
+- **hand_tracking got slower with the classifier on:** median 19.6 -> 22.0 ms, mean 21.5 -> 24.3 ms, p95 34.6 -> 40.9 ms (threaded nocls vs cls; sync cls same). This is across all frames, not only the 33% with a classification, so it is not the classifier call itself. Candidate causes: torch's thread pool competing with MediaPipe for cores, or run/condition differences. Not tested (`--threads 1` exists as a flag). Run-to-run spread is already large: nocls p95 was 34.6 vs 23.4 in the 97 s baseline.
+- **Rounds:** the AI wins most rounds (13/16, 81%; 4 sync rounds say nothing about sync vs threaded). Median 2.4 s from first drawn point to first-correct and 7.5 s to lock. Distinctive shapes won fast (moon, cup, eyeglasses, smiley face, pear); dense or ambiguous ones were slow or failed (cat, cloud, dog, bird). Two of three failures were confident (cloud -> umbrella 0.98, eyeglasses -> moon 0.79), so a 0.5 threshold alone does not protect against wrong guesses: Day 5 calibration matters. Player note: in these failed rounds the drawing itself was poor (the player's own judgement); with a clean drawing the guess was right every time. So these are partly drawing errors, not only model errors, but a confident wrong guess on a sloppy drawing is exactly what calibration should catch.
+- **"% of drawing at first correct" is a weak early-guess measure so far:** it is censored (a round ends at lock, so n_points is the drawing at lock, pushing the fraction toward 100% when the lock follows first-correct closely), and first-correct can be a blip on very few points (moon: 3 points; bird: 7 points, then 12.8 s to lock). The real early-guess comparison (Day 5) should replay frozen drawings with `truncate(frac)`. The 69% median here is descriptive only.
+- **Sample sizes:** 16 rounds, 12 distinct targets (cat, cloud, crown, eyeglasses twice), one player who adapts to the live guess display. Anecdotes, not measurements.
+
+### Day 3 data notes (provenance)
+- `day1_latency_*_threaded_cls.csv` (21:02) covers ONE run: 5174 frames at ~60 ms = ~312 s, so it started ~20:57, consistent with the first round drawing at 20:58:53 and the last at 21:01:58. The `*_threaded_cls` gestures CSV (665 bytes, 22 rows) and landmarks npz (2.4 KB) date from 20:55, an earlier short session with the same tag that was not overwritten; they are not part of this run and are not used.
+- The nocls run (21:02-21:10, 8201 frames = 494 s) and the sync run (21:11-21:12, 1214 frames = 73 s) do not overlap. Sync-session round files: tree, bird, eye, pear.
+- `data/air_rounds/` holds one file per target word; repeated targets append.
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
 3. **The dashboard UI raised the render median from 3.2 to 7.6 ms** (now mitigated with a cached background; worth re-measuring).
 4. **Camera driver settings (DSHOW) can persist across processes and the readback is unreliable, which confounded the before/after comparison**; fixed by benchmarking back to back and adding a brightness column.
+5. **Day 3: camera-limited again (15.6 fps), so the FPS cost of the classifier and the threaded-vs-sync question could not be measured.** All four runs sit at a 64 ms camera period. Needs a fixed-exposure (30 fps) run before Day 6 conclusions.
+6. **Day 3: hand_tracking median rose ~2.4 ms (19.6 -> 22.0) and p95 ~6 ms with the classifier on, on every frame.** Cause unconfirmed (thread contention?); to test with `--threads 1`.
+7. **Day 3: the AI can be confidently wrong** (cloud -> umbrella at p = 0.98, eyeglasses -> moon at 0.79), and round-based "% of drawing at first correct" is censored by the lock, so early-guess must be measured by replaying frozen drawings (Day 5).
