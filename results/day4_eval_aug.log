@@ -1,0 +1,50 @@
+﻿model models/cnn_28_aug.pt  size 28  classes 30  tag cnn_28_aug
+QD test: n 30000  top-1 93.0%  top-3 98.9%  mean p(true) 0.899  (9.7s)
+air_dev: 16 drawings x 10 filters (1.0s)
+air_test: 27 drawings x 10 filters (2.9s)
+
+## Day 4 air eval: `cnn_28_aug.pt` (tag `cnn_28_aug`)
+
+Quick, Draw! test split: n = 30000, top-1 93.0% [92.7%, 93.3%], top-3 98.9%, mean p(true) 0.899.
+
+Gap = QD test top-1 minus air top-1, in percentage points. CIs: 95% Wilson. 'Raster MAD vs none' = mean absolute pixel difference of the 28x28 input vs the unfiltered input.
+
+**Selection protocol:** filter chosen on the DEV set (`air_rounds`) by mean p(true), ties by top-1: **none**. The TEST set (`data/air`) was NOT used to choose; its rows are report-only.
+
+**Air DEV set (data/air_rounds; truncated, biased; used for selection)**
+
+| Filter | n | Top-1 [95% CI] | Top-3 [95% CI] | Mean p(true) | Gap QD-air top-1 (pp) | Top-1 pred changed vs none | Raster MAD vs none |
+|---|---|---|---|---|---|---|---|
+| none (selected on dev) | 16 | 68.8% [44.4%, 85.8%] | 93.8% [71.7%, 98.9%] | 0.587 | +24.2 | 0/16 | 0.0000 |
+| oe_display | 16 | 75.0% [50.5%, 89.8%] | 93.8% [71.7%, 98.9%] | 0.548 | +18.0 | 2/16 | 0.0285 |
+| oe_strong | 16 | 56.2% [33.2%, 76.9%] | 87.5% [64.0%, 96.5%] | 0.486 | +36.7 | 5/16 | 0.0523 |
+| oe_xstrong | 16 | 18.8% [6.6%, 43.0%] | 25.0% [10.2%, 49.5%] | 0.122 | +74.2 | 11/16 | 0.1402 |
+| ma3 | 16 | 68.8% [44.4%, 85.8%] | 93.8% [71.7%, 98.9%] | 0.577 | +24.2 | 0/16 | 0.0205 |
+| ma5 | 16 | 56.2% [33.2%, 76.9%] | 87.5% [64.0%, 96.5%] | 0.480 | +36.7 | 3/16 | 0.0398 |
+| ma9 | 16 | 50.0% [28.0%, 72.0%] | 75.0% [50.5%, 89.8%] | 0.397 | +43.0 | 6/16 | 0.0795 |
+| gauss64 | 16 | 68.8% [44.4%, 85.8%] | 93.8% [71.7%, 98.9%] | 0.543 | +24.2 | 1/16 | 0.0262 |
+| gauss128 | 16 | 62.5% [38.6%, 81.5%] | 87.5% [64.0%, 96.5%] | 0.450 | +30.5 | 6/16 | 0.0607 |
+| gauss256 | 16 | 37.5% [18.5%, 61.4%] | 62.5% [38.6%, 81.5%] | 0.300 | +55.5 | 8/16 | 0.0966 |
+
+**Air TEST set (data/air; frozen; report only)**
+
+| Filter | n | Top-1 [95% CI] | Top-3 [95% CI] | Mean p(true) | Gap QD-air top-1 (pp) | Top-1 pred changed vs none | Raster MAD vs none |
+|---|---|---|---|---|---|---|---|
+| none (selected on dev) | 27 | 100.0% [87.5%, 100.0%] | 100.0% [87.5%, 100.0%] | 0.954 | -7.0 | 0/27 | 0.0000 |
+| oe_display | 27 | 96.3% [81.7%, 99.3%] | 100.0% [87.5%, 100.0%] | 0.934 | -3.3 | 1/27 | 0.0258 |
+| oe_strong | 27 | 96.3% [81.7%, 99.3%] | 100.0% [87.5%, 100.0%] | 0.928 | -3.3 | 1/27 | 0.0458 |
+| oe_xstrong | 27 | 66.7% [47.8%, 81.4%] | 85.2% [67.5%, 94.1%] | 0.599 | +26.3 | 9/27 | 0.1674 |
+| ma3 | 27 | 100.0% [87.5%, 100.0%] | 100.0% [87.5%, 100.0%] | 0.956 | -7.0 | 0/27 | 0.0225 |
+| ma5 | 27 | 100.0% [87.5%, 100.0%] | 100.0% [87.5%, 100.0%] | 0.961 | -7.0 | 0/27 | 0.0357 |
+| ma9 | 27 | 92.6% [76.6%, 97.9%] | 100.0% [87.5%, 100.0%] | 0.933 | +0.4 | 2/27 | 0.0670 |
+| gauss64 | 27 | 100.0% [87.5%, 100.0%] | 100.0% [87.5%, 100.0%] | 0.952 | -7.0 | 0/27 | 0.0241 |
+| gauss128 | 27 | 100.0% [87.5%, 100.0%] | 100.0% [87.5%, 100.0%] | 0.949 | -7.0 | 0/27 | 0.0440 |
+| gauss256 | 27 | 92.6% [76.6%, 97.9%] | 100.0% [87.5%, 100.0%] | 0.879 | +0.4 | 2/27 | 0.0888 |
+
+
+>>> DEV-selected filter: none  (chosen on air_rounds only; test set used for reporting)
+>>> TEST with none: top-1 100.0% [87.5%, 100.0%], gap -7.0 pp
+
+wrote C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_eval_cnn_28_aug.csv
+      C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_summary_cnn_28_aug.csv
+      C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_summary_cnn_28_aug.md

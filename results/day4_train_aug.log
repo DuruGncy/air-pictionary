@@ -1,0 +1,67 @@
+﻿train 180000  val 30000  test 30000  classes 30  size 28
+stroke store ready (180000 drawings, 0.6s), aligned + verified
+augment p=1.0  workers=8  train threads=8
+  {'p_affine': 0.8, 'rotate_deg': 10.0, 'scale_range': [0.85, 1.15], 'shear': 0.15, 'p_drop': 0.05, 'drop_max_len': 15.0, 'p_connect': 0.25, 'connect_frac': [0.3, 1.0], 'p_hook': 0.4, 'hook_len': [3.0, 12.0], 'hook_angle_deg': 60.0, 'p_trim': 0.1, 'trim_len': [2.0, 10.0], 'frame_spacing': [4.0, 10.0], 'p_wobble': 0.7, 'wobble_amp': [0.5, 3.0], 'wobble_scale': [25.0, 70.0], 'p_jitter': 0.9, 'jitter_sigma': [0.3, 1.0], 'rdp_epsilon': 2.0}
+DoodleCNN params: 127,486
+epoch  1  train 1.1456  val 0.4975  val acc 0.8504  top3 0.9580  268.7s  aug 180000 (fail 0), waited on data 47.4s
+epoch  2  train 0.4975  val 0.4712  val acc 0.8534  top3 0.9607  214.4s  aug 180000 (fail 0), waited on data 2.6s
+epoch  3  train 0.3989  val 0.3004  val acc 0.9016  top3 0.9794  206.0s  aug 180000 (fail 0), waited on data 3.4s
+epoch  4  train 0.3565  val 0.2769  val acc 0.9081  top3 0.9831  203.3s  aug 180000 (fail 0), waited on data 8.9s
+epoch  5  train 0.3290  val 0.2613  val acc 0.9091  top3 0.9854  195.9s  aug 180000 (fail 0), waited on data 17.0s
+epoch  6  train 0.3069  val 0.2391  val acc 0.9213  top3 0.9858  195.3s  aug 180000 (fail 0), waited on data 22.6s
+epoch  7  train 0.2852  val 0.2254  val acc 0.9240  top3 0.9878  198.6s  aug 180000 (fail 0), waited on data 13.7s
+epoch  8  train 0.2663  val 0.2142  val acc 0.9286  top3 0.9885  196.9s  aug 180000 (fail 0), waited on data 16.7s
+epoch  9  train 0.2542  val 0.2096  val acc 0.9297  top3 0.9889  201.5s  aug 180000 (fail 0), waited on data 9.7s
+epoch 10  train 0.2481  val 0.2088  val acc 0.9296  top3 0.9889  206.2s  aug 180000 (fail 0), waited on data 4.3s
+
+best epoch 10/10  train 2087s (208.7s/epoch)
+val  top-1 0.9296  top-3 0.9889
+test top-1 0.9299  top-3 0.9885
+latency (16 threads): batch1 median 1.7944 ms, p95 2.2476 ms, batch256 3994.5 img/s
+latency (1 thread): batch1 median 2.2273 ms, p95 2.443 ms, batch256 724.0 img/s
+
+Top-10 confused pairs (row-normalized test confusion):
+  cup <-> mug: cup->mug 0.278, mug->cup 0.175
+  bird <-> duck: bird->duck 0.170, duck->bird 0.117
+  car <-> van: car->van 0.075, van->car 0.070
+  cat <-> dog: cat->dog 0.073, dog->cat 0.051
+  apple <-> pear: apple->pear 0.023, pear->apple 0.037
+  dog <-> bird: dog->bird 0.020, bird->dog 0.022
+  dog <-> duck: dog->duck 0.015, duck->dog 0.020
+  moon <-> smiley face: moon->smiley face 0.018, smiley face->moon 0.012
+  bird <-> moustache: bird->moustache 0.022, moustache->bird 0.006
+  lightning <-> bird: lightning->bird 0.008, bird->lightning 0.013
+
+| class | test acc |
+|---|---|
+| cup | 0.690 |
+| bird | 0.706 |
+| mug | 0.804 |
+| duck | 0.840 |
+| dog | 0.848 |
+| cat | 0.895 |
+| car | 0.908 |
+| van | 0.919 |
+| pear | 0.936 |
+| cloud | 0.942 |
+| key | 0.942 |
+| moon | 0.944 |
+| moustache | 0.950 |
+| fish | 0.951 |
+| lightning | 0.958 |
+| hat | 0.959 |
+| apple | 0.960 |
+| eyeglasses | 0.964 |
+| eye | 0.967 |
+| smiley face | 0.975 |
+| tree | 0.977 |
+| umbrella | 0.979 |
+| star | 0.980 |
+| sun | 0.981 |
+| snowman | 0.981 |
+| ice cream | 0.986 |
+| house | 0.987 |
+| crown | 0.988 |
+| ladder | 0.990 |
+| envelope | 0.991 |
+exit 0

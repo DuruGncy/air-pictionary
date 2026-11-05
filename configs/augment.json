@@ -1,0 +1,47 @@
+{
+  "_comment": "Day 4 air-style augmentation (airdraw/augment.py). Units: 0..255 drawing units; [lo, hi] ranges sampled per drawing; p_* are probabilities. Values were set from the dev-set statistics in results/day4_air_stats.md (data/air_rounds), not from the test set. scale_range is a single range shared by x and y (drawn independently), so the air aspect-ratio shift (wider) is not modelled separately.",
+  "p_affine": 0.8,
+  "rotate_deg": 10.0,
+  "scale_range": [
+    0.85,
+    1.15
+  ],
+  "shear": 0.15,
+  "p_drop": 0.05,
+  "drop_max_len": 15.0,
+  "p_connect": 0.25,
+  "connect_frac": [
+    0.3,
+    1.0
+  ],
+  "p_hook": 0.4,
+  "hook_len": [
+    3.0,
+    12.0
+  ],
+  "hook_angle_deg": 60.0,
+  "p_trim": 0.1,
+  "trim_len": [
+    2.0,
+    10.0
+  ],
+  "frame_spacing": [
+    4.0,
+    10.0
+  ],
+  "p_wobble": 0.7,
+  "wobble_amp": [
+    0.5,
+    3.0
+  ],
+  "wobble_scale": [
+    25.0,
+    70.0
+  ],
+  "p_jitter": 0.9,
+  "jitter_sigma": [
+    0.3,
+    1.0
+  ],
+  "rdp_epsilon": 2.0
+}

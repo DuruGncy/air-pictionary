@@ -1,0 +1,1061 @@
+set,file,word,filter,top1,top3,p_true,rank_true,top1_name,top1_p,top2_name,top2_p,top3_name,top3_p,pred_changed_vs_none,raster_mad_vs_none
+air_dev,bird.ndjson,bird,none,1,1,0.53232,1,bird,0.53232,star,0.20404,lightning,0.12146,0,0.0
+air_dev,cat.ndjson#0,cat,none,0,1,0.33067,2,bird,0.41588,cat,0.33067,dog,0.09934,0,0.0
+air_dev,cat.ndjson#1,cat,none,1,1,0.82673,1,cat,0.82673,eye,0.04026,dog,0.03909,0,0.0
+air_dev,cloud.ndjson#0,cloud,none,0,1,0.00685,2,umbrella,0.98016,cloud,0.00685,tree,0.00332,0,0.0
+air_dev,cloud.ndjson#1,cloud,none,1,1,0.69987,1,cloud,0.69987,bird,0.17295,moustache,0.11352,0,0.0
+air_dev,crown.ndjson#0,crown,none,1,1,0.82764,1,crown,0.82764,cloud,0.0561,hat,0.0455,0,0.0
+air_dev,crown.ndjson#1,crown,none,1,1,0.71132,1,crown,0.71132,cloud,0.28732,fish,0.00106,0,0.0
+air_dev,cup.ndjson,cup,none,1,1,0.63627,1,cup,0.63627,mug,0.27848,house,0.03301,0,0.0
+air_dev,dog.ndjson,dog,none,1,1,0.6984,1,dog,0.6984,key,0.10686,eyeglasses,0.05446,0,0.0
+air_dev,eye.ndjson,eye,none,1,1,0.92943,1,eye,0.92943,fish,0.04649,moustache,0.01029,0,0.0
+air_dev,eyeglasses.ndjson#0,eyeglasses,none,1,1,0.91991,1,eyeglasses,0.91991,key,0.04245,cup,0.02433,0,0.0
+air_dev,eyeglasses.ndjson#1,eyeglasses,none,0,0,0.00504,8,moon,0.79182,smiley face,0.10884,cup,0.02015,0,0.0
+air_dev,moon.ndjson,moon,none,1,1,0.84883,1,moon,0.84883,pear,0.13041,lightning,0.00656,0,0.0
+air_dev,pear.ndjson,pear,none,1,1,0.74702,1,pear,0.74702,lightning,0.13441,moon,0.02543,0,0.0
+air_dev,smiley face.ndjson,smiley face,none,1,1,0.87994,1,smiley face,0.87994,moon,0.08936,moustache,0.00885,0,0.0
+air_dev,tree.ndjson,tree,none,1,1,0.51775,1,tree,0.51775,lightning,0.32091,umbrella,0.12049,0,0.0
+air_dev,bird.ndjson,bird,oe_display,1,1,0.6345,1,bird,0.6345,star,0.1566,lightning,0.08765,0,0.01941
+air_dev,cat.ndjson#0,cat,oe_display,0,1,0.31054,2,ice cream,0.3199,cat,0.31054,dog,0.14623,1,0.0346
+air_dev,cat.ndjson#1,cat,oe_display,1,1,0.59724,1,cat,0.59724,moustache,0.14897,dog,0.13597,0,0.08994
+air_dev,cloud.ndjson#0,cloud,oe_display,0,1,0.0202,2,umbrella,0.96388,cloud,0.0202,lightning,0.00467,0,0.01292
+air_dev,cloud.ndjson#1,cloud,oe_display,1,1,0.6699,1,cloud,0.6699,moustache,0.18455,bird,0.14137,0,0.01766
+air_dev,crown.ndjson#0,crown,oe_display,1,1,0.69644,1,crown,0.69644,cloud,0.11085,hat,0.06349,0,0.01409
+air_dev,crown.ndjson#1,crown,oe_display,1,1,0.81315,1,crown,0.81315,cloud,0.18566,dog,0.00055,0,0.02169
+air_dev,cup.ndjson,cup,oe_display,1,1,0.63607,1,cup,0.63607,mug,0.32265,house,0.02155,0,0.04096
+air_dev,dog.ndjson,dog,oe_display,1,1,0.6874,1,dog,0.6874,eyeglasses,0.14663,key,0.08873,0,0.01371
+air_dev,eye.ndjson,eye,oe_display,1,1,0.79017,1,eye,0.79017,fish,0.1504,hat,0.02087,0,0.02741
+air_dev,eyeglasses.ndjson#0,eyeglasses,oe_display,1,1,0.69039,1,eyeglasses,0.69039,key,0.20048,cup,0.07184,0,0.01983
+air_dev,eyeglasses.ndjson#1,eyeglasses,oe_display,0,0,0.01115,5,moon,0.74991,cup,0.12185,mug,0.04794,0,0.08097
+air_dev,moon.ndjson,moon,oe_display,1,1,0.83988,1,moon,0.83988,pear,0.12634,lightning,0.00936,0,0.01259
+air_dev,pear.ndjson,pear,oe_display,1,1,0.73443,1,pear,0.73443,lightning,0.11269,moon,0.05755,0,0.01789
+air_dev,smiley face.ndjson,smiley face,oe_display,1,1,0.94531,1,smiley face,0.94531,moon,0.03957,moustache,0.00514,0,0.01631
+air_dev,tree.ndjson,tree,oe_display,0,1,0.28034,2,lightning,0.43228,tree,0.28034,umbrella,0.23883,1,0.01529
+air_dev,bird.ndjson,bird,oe_strong,1,1,0.72291,1,bird,0.72291,star,0.12676,lightning,0.06884,0,0.04873
+air_dev,cat.ndjson#0,cat,oe_strong,0,1,0.0785,3,ice cream,0.61872,dog,0.13741,cat,0.0785,1,0.06282
+air_dev,cat.ndjson#1,cat,oe_strong,0,1,0.19713,2,moustache,0.50162,cat,0.19713,eye,0.10649,1,0.14933
+air_dev,cloud.ndjson#0,cloud,oe_strong,0,1,0.02454,2,umbrella,0.95474,cloud,0.02454,lightning,0.00594,0,0.02566
+air_dev,cloud.ndjson#1,cloud,oe_strong,0,1,0.13171,3,moustache,0.50508,bird,0.35483,cloud,0.13171,1,0.03436
+air_dev,crown.ndjson#0,crown,oe_strong,1,1,0.40634,1,crown,0.40634,cloud,0.38305,moon,0.0545,0,0.02076
+air_dev,crown.ndjson#1,crown,oe_strong,1,1,0.59311,1,crown,0.59311,cloud,0.40302,fish,0.0016,0,0.03855
+air_dev,cup.ndjson,cup,oe_strong,1,1,0.6025,1,cup,0.6025,mug,0.35963,house,0.01437,0,0.07104
+air_dev,dog.ndjson,dog,oe_strong,1,1,0.48131,1,dog,0.48131,eyeglasses,0.45906,key,0.01898,0,0.02515
+air_dev,eye.ndjson,eye,oe_strong,1,1,0.92629,1,eye,0.92629,fish,0.05018,moustache,0.00877,0,0.05594
+air_dev,eyeglasses.ndjson#0,eyeglasses,oe_strong,0,1,0.20002,3,key,0.43714,cup,0.24791,eyeglasses,0.20002,1,0.03856
+air_dev,eyeglasses.ndjson#1,eyeglasses,oe_strong,0,0,0.01431,5,moon,0.39409,cup,0.34973,mug,0.18589,0,0.13735
+air_dev,moon.ndjson,moon,oe_strong,1,1,0.75631,1,moon,0.75631,pear,0.18876,moustache,0.0181,0,0.03486
+air_dev,pear.ndjson,pear,oe_strong,1,1,0.79281,1,pear,0.79281,lightning,0.0703,moon,0.04514,0,0.03467
+air_dev,smiley face.ndjson,smiley face,oe_strong,1,1,0.93076,1,smiley face,0.93076,moon,0.03942,moustache,0.01136,0,0.02732
+air_dev,tree.ndjson,tree,oe_strong,0,1,0.1778,3,lightning,0.39903,umbrella,0.38681,tree,0.1778,1,0.03214
+air_dev,bird.ndjson,bird,oe_xstrong,0,1,0.20071,3,moon,0.26257,moustache,0.247,bird,0.20071,1,0.11397
+air_dev,cat.ndjson#0,cat,oe_xstrong,0,0,0.00027,10,star,0.95544,bird,0.0256,lightning,0.00578,1,0.3297
+air_dev,cat.ndjson#1,cat,oe_xstrong,0,0,0.01276,9,dog,0.41096,duck,0.18508,lightning,0.1019,1,0.29577
+air_dev,cloud.ndjson#0,cloud,oe_xstrong,0,0,0.00074,13,umbrella,0.52602,bird,0.22447,moon,0.11269,0,0.09753
+air_dev,cloud.ndjson#1,cloud,oe_xstrong,0,0,0.03502,7,bird,0.29231,moustache,0.17393,smiley face,0.12411,1,0.07563
+air_dev,crown.ndjson#0,crown,oe_xstrong,0,0,0.00474,16,moustache,0.29527,smiley face,0.12677,moon,0.12575,1,0.16308
+air_dev,crown.ndjson#1,crown,oe_xstrong,0,0,0.00011,27,cloud,0.32708,moustache,0.32126,bird,0.16597,1,0.1086
+air_dev,cup.ndjson,cup,oe_xstrong,0,0,0.03994,5,smiley face,0.28389,moustache,0.27751,moon,0.16264,1,0.18683
+air_dev,dog.ndjson,dog,oe_xstrong,0,0,0.00028,12,moustache,0.81485,eyeglasses,0.13439,bird,0.02977,1,0.0878
+air_dev,eye.ndjson,eye,oe_xstrong,0,1,0.23911,2,bird,0.24494,eye,0.23911,moustache,0.18399,1,0.16268
+air_dev,eyeglasses.ndjson#0,eyeglasses,oe_xstrong,0,0,0.02208,5,moustache,0.53209,key,0.29144,bird,0.04598,1,0.11021
+air_dev,eyeglasses.ndjson#1,eyeglasses,oe_xstrong,0,1,0.1039,2,moon,0.75019,eyeglasses,0.1039,smiley face,0.0385,0,0.2127
+air_dev,moon.ndjson,moon,oe_xstrong,0,1,0.16122,2,pear,0.38961,moon,0.16122,lightning,0.13061,1,0.06625
+air_dev,pear.ndjson,pear,oe_xstrong,0,1,0.20996,2,lightning,0.44104,pear,0.20996,moon,0.09662,1,0.09022
+air_dev,smiley face.ndjson,smiley face,oe_xstrong,1,1,0.88919,1,smiley face,0.88919,moon,0.04846,moustache,0.02224,0,0.03604
+air_dev,tree.ndjson,tree,oe_xstrong,0,0,0.0008,8,lightning,0.65302,moon,0.2611,pear,0.07592,1,0.10624
+air_dev,bird.ndjson,bird,ma3,1,1,0.61045,1,bird,0.61045,star,0.23699,lightning,0.05596,0,0.01608
+air_dev,cat.ndjson#0,cat,ma3,0,1,0.27444,2,bird,0.39088,cat,0.27444,ice cream,0.20296,0,0.0253
+air_dev,cat.ndjson#1,cat,ma3,1,1,0.39512,1,cat,0.39512,moustache,0.3468,ice cream,0.07606,0,0.05889
+air_dev,cloud.ndjson#0,cloud,ma3,0,1,0.01095,2,umbrella,0.97237,cloud,0.01095,tree,0.0082,0,0.01391
+air_dev,cloud.ndjson#1,cloud,ma3,1,1,0.59091,1,cloud,0.59091,moustache,0.21835,bird,0.18308,0,0.01048
+air_dev,crown.ndjson#0,crown,ma3,1,1,0.72864,1,crown,0.72864,cloud,0.09154,hat,0.0594,0,0.00931
+air_dev,crown.ndjson#1,crown,ma3,1,1,0.81113,1,crown,0.81113,cloud,0.18771,fish,0.00072,0,0.01735
+air_dev,cup.ndjson,cup,ma3,1,1,0.6801,1,cup,0.6801,mug,0.26272,house,0.03726,0,0.03424
+air_dev,dog.ndjson,dog,ma3,1,1,0.66095,1,dog,0.66095,key,0.08435,eyeglasses,0.08088,0,0.00848
+air_dev,eye.ndjson,eye,ma3,1,1,0.97422,1,eye,0.97422,fish,0.01967,hat,0.00164,0,0.02121
+air_dev,eyeglasses.ndjson#0,eyeglasses,ma3,1,1,0.87715,1,eyeglasses,0.87715,key,0.08832,cup,0.01847,0,0.01291
+air_dev,eyeglasses.ndjson#1,eyeglasses,ma3,0,0,0.0032,7,moon,0.9378,smiley face,0.02373,snowman,0.01319,0,0.05554
+air_dev,moon.ndjson,moon,ma3,1,1,0.7619,1,moon,0.7619,pear,0.20745,lightning,0.01063,0,0.01056
+air_dev,pear.ndjson,pear,ma3,1,1,0.77131,1,pear,0.77131,lightning,0.09878,moon,0.05041,0,0.00837
+air_dev,smiley face.ndjson,smiley face,ma3,1,1,0.9532,1,smiley face,0.9532,moon,0.04141,moustache,0.00265,0,0.01172
+air_dev,tree.ndjson,tree,ma3,1,1,0.4415,1,tree,0.4415,umbrella,0.27584,lightning,0.17029,0,0.01397
+air_dev,bird.ndjson,bird,ma5,1,1,0.81974,1,bird,0.81974,star,0.13612,duck,0.02482,0,0.03839
+air_dev,cat.ndjson#0,cat,ma5,1,1,0.33034,1,cat,0.33034,bird,0.2703,ice cream,0.23525,1,0.06906
+air_dev,cat.ndjson#1,cat,ma5,0,1,0.07665,3,moustache,0.64844,smiley face,0.08323,cat,0.07665,1,0.12288
+air_dev,cloud.ndjson#0,cloud,ma5,0,1,0.00549,2,umbrella,0.984,cloud,0.00549,bird,0.00376,0,0.01817
+air_dev,cloud.ndjson#1,cloud,ma5,0,1,0.25827,3,moustache,0.38509,bird,0.34794,cloud,0.25827,1,0.02267
+air_dev,crown.ndjson#0,crown,ma5,1,1,0.41819,1,crown,0.41819,cloud,0.35325,hat,0.08697,0,0.02375
+air_dev,crown.ndjson#1,crown,ma5,0,1,0.27551,2,cloud,0.72118,crown,0.27551,fish,0.00154,1,0.03059
+air_dev,cup.ndjson,cup,ma5,1,1,0.66063,1,cup,0.66063,mug,0.2915,eyeglasses,0.02046,0,0.05101
+air_dev,dog.ndjson,dog,ma5,1,1,0.50682,1,dog,0.50682,eyeglasses,0.15807,smiley face,0.07041,0,0.01373
+air_dev,eye.ndjson,eye,ma5,1,1,0.98737,1,eye,0.98737,fish,0.01076,moustache,0.00048,0,0.04341
+air_dev,eyeglasses.ndjson#0,eyeglasses,ma5,1,1,0.61163,1,eyeglasses,0.61163,key,0.30709,cup,0.04093,0,0.02933
+air_dev,eyeglasses.ndjson#1,eyeglasses,ma5,0,1,0.00423,3,moon,0.97126,smiley face,0.01314,eyeglasses,0.00423,0,0.08688
+air_dev,moon.ndjson,moon,ma5,1,1,0.82608,1,moon,0.82608,pear,0.14023,lightning,0.0128,0,0.02117
+air_dev,pear.ndjson,pear,ma5,1,1,0.73735,1,pear,0.73735,lightning,0.10168,moon,0.09828,0,0.01782
+air_dev,smiley face.ndjson,smiley face,ma5,1,1,0.9641,1,smiley face,0.9641,moon,0.02832,moustache,0.00292,0,0.016
+air_dev,tree.ndjson,tree,ma5,1,1,0.45518,1,tree,0.45518,umbrella,0.33812,lightning,0.11568,0,0.03144
+air_dev,bird.ndjson,bird,ma9,1,1,0.63876,1,bird,0.63876,duck,0.30878,moustache,0.01845,0,0.05997
+air_dev,cat.ndjson#0,cat,ma9,0,1,0.10755,3,star,0.55024,bird,0.13594,cat,0.10755,1,0.1804
+air_dev,cat.ndjson#1,cat,ma9,0,0,0.00865,14,moustache,0.38309,pear,0.16055,snowman,0.13394,1,0.24207
+air_dev,cloud.ndjson#0,cloud,ma9,0,1,0.00113,3,umbrella,0.99475,bird,0.00204,cloud,0.00113,0,0.03155
+air_dev,cloud.ndjson#1,cloud,ma9,0,1,0.02337,3,bird,0.58565,moustache,0.3206,cloud,0.02337,1,0.04649
+air_dev,crown.ndjson#0,crown,ma9,0,1,0.11601,3,cloud,0.46855,hat,0.18305,crown,0.11601,1,0.08014
+air_dev,crown.ndjson#1,crown,ma9,0,1,0.03639,2,cloud,0.9359,crown,0.03639,fish,0.00969,1,0.04882
+air_dev,cup.ndjson,cup,ma9,1,1,0.57871,1,cup,0.57871,mug,0.30959,eyeglasses,0.04147,0,0.06797
+air_dev,dog.ndjson,dog,ma9,1,1,0.26229,1,dog,0.26229,moustache,0.15128,eyeglasses,0.14885,0,0.0445
+air_dev,eye.ndjson,eye,ma9,1,1,0.99527,1,eye,0.99527,fish,0.00404,bird,0.00038,0,0.09462
+air_dev,eyeglasses.ndjson#0,eyeglasses,ma9,1,1,0.51162,1,eyeglasses,0.51162,key,0.31663,moustache,0.13293,0,0.06738
+air_dev,eyeglasses.ndjson#1,eyeglasses,ma9,0,0,0.0029,4,moon,0.97259,smiley face,0.01024,moustache,0.00605,0,0.14849
+air_dev,moon.ndjson,moon,ma9,1,1,0.7316,1,moon,0.7316,pear,0.20461,lightning,0.02043,0,0.03961
+air_dev,pear.ndjson,pear,ma9,1,1,0.33602,1,pear,0.33602,moon,0.27662,lightning,0.24374,0,0.03192
+air_dev,smiley face.ndjson,smiley face,ma9,1,1,0.96839,1,smiley face,0.96839,moon,0.02432,moustache,0.0037,0,0.0186
+air_dev,tree.ndjson,tree,ma9,1,1,0.41693,1,tree,0.41693,umbrella,0.21641,pear,0.13682,0,0.06898
+air_dev,bird.ndjson,bird,gauss64,1,1,0.69309,1,bird,0.69309,star,0.18109,lightning,0.04286,0,0.02159
+air_dev,cat.ndjson#0,cat,gauss64,0,1,0.2721,2,bird,0.31674,cat,0.2721,ice cream,0.25917,0,0.03903
+air_dev,cat.ndjson#1,cat,gauss64,0,1,0.07472,2,moustache,0.77953,cat,0.07472,smiley face,0.04454,1,0.084
+air_dev,cloud.ndjson#0,cloud,gauss64,0,1,0.01501,2,umbrella,0.95846,cloud,0.01501,tree,0.01215,0,0.01597
+air_dev,cloud.ndjson#1,cloud,gauss64,1,1,0.57473,1,cloud,0.57473,moustache,0.29072,bird,0.12793,0,0.0147
+air_dev,crown.ndjson#0,crown,gauss64,1,1,0.7124,1,crown,0.7124,cloud,0.09057,hat,0.08042,0,0.01363
+air_dev,crown.ndjson#1,crown,gauss64,1,1,0.54574,1,crown,0.54574,cloud,0.45261,fish,0.00087,0,0.021
+air_dev,cup.ndjson,cup,gauss64,1,1,0.65667,1,cup,0.65667,mug,0.30132,house,0.01942,0,0.04011
+air_dev,dog.ndjson,dog,gauss64,1,1,0.60835,1,dog,0.60835,key,0.08423,eyeglasses,0.07893,0,0.00872
+air_dev,eye.ndjson,eye,gauss64,1,1,0.97621,1,eye,0.97621,fish,0.01931,moustache,0.00112,0,0.02539
+air_dev,eyeglasses.ndjson#0,eyeglasses,gauss64,1,1,0.76269,1,eyeglasses,0.76269,key,0.18416,cup,0.02661,0,0.01743
+air_dev,eyeglasses.ndjson#1,eyeglasses,gauss64,0,0,0.00448,5,moon,0.9365,smiley face,0.03053,snowman,0.00859,0,0.0588
+air_dev,moon.ndjson,moon,gauss64,1,1,0.78375,1,moon,0.78375,pear,0.1867,lightning,0.01074,0,0.01149
+air_dev,pear.ndjson,pear,gauss64,1,1,0.75797,1,pear,0.75797,lightning,0.13828,moon,0.04275,0,0.01392
+air_dev,smiley face.ndjson,smiley face,gauss64,1,1,0.95317,1,smiley face,0.95317,moon,0.03906,moustache,0.00384,0,0.01201
+air_dev,tree.ndjson,tree,gauss64,1,1,0.50414,1,tree,0.50414,umbrella,0.344,lightning,0.08028,0,0.02171
+air_dev,bird.ndjson,bird,gauss128,1,1,0.89925,1,bird,0.89925,duck,0.0384,star,0.03676,0,0.05031
+air_dev,cat.ndjson#0,cat,gauss128,1,1,0.43393,1,cat,0.43393,bird,0.20851,star,0.10369,1,0.12292
+air_dev,cat.ndjson#1,cat,gauss128,0,0,0.01833,9,moustache,0.60287,smiley face,0.13141,bird,0.04377,1,0.20404
+air_dev,cloud.ndjson#0,cloud,gauss128,0,1,0.00183,2,umbrella,0.99385,cloud,0.00183,bird,0.00147,0,0.02783
+air_dev,cloud.ndjson#1,cloud,gauss128,0,1,0.0836,3,moustache,0.46513,bird,0.43678,cloud,0.0836,1,0.0347
+air_dev,crown.ndjson#0,crown,gauss128,0,1,0.25351,2,cloud,0.46624,crown,0.25351,hat,0.15185,1,0.04865
+air_dev,crown.ndjson#1,crown,gauss128,0,1,0.0529,2,cloud,0.94292,crown,0.0529,fish,0.00237,1,0.03712
+air_dev,cup.ndjson,cup,gauss128,1,1,0.61072,1,cup,0.61072,mug,0.31412,eyeglasses,0.02704,0,0.06462
+air_dev,dog.ndjson,dog,gauss128,1,1,0.35654,1,dog,0.35654,eyeglasses,0.27768,bird,0.07587,0,0.02537
+air_dev,eye.ndjson,eye,gauss128,1,1,0.99518,1,eye,0.99518,fish,0.00412,bird,0.00026,0,0.06972
+air_dev,eyeglasses.ndjson#0,eyeglasses,gauss128,1,1,0.50257,1,eyeglasses,0.50257,key,0.40634,cup,0.03881,0,0.04863
+air_dev,eyeglasses.ndjson#1,eyeglasses,gauss128,0,0,0.00298,4,moon,0.97311,smiley face,0.01214,moustache,0.0046,0,0.11613
+air_dev,moon.ndjson,moon,gauss128,1,1,0.81892,1,moon,0.81892,pear,0.15028,moustache,0.0091,0,0.02581
+air_dev,pear.ndjson,pear,gauss128,1,1,0.60351,1,pear,0.60351,moon,0.18205,lightning,0.14305,0,0.02485
+air_dev,smiley face.ndjson,smiley face,gauss128,1,1,0.97071,1,smiley face,0.97071,moon,0.02062,moustache,0.00441,0,0.01901
+air_dev,tree.ndjson,tree,gauss128,1,1,0.45169,1,tree,0.45169,umbrella,0.2322,lightning,0.11242,0,0.05096
+air_dev,bird.ndjson,bird,gauss256,0,1,0.42456,2,duck,0.478,bird,0.42456,snowman,0.02616,1,0.06867
+air_dev,cat.ndjson#0,cat,gauss256,0,1,0.09546,3,star,0.68734,lightning,0.10816,cat,0.09546,1,0.20971
+air_dev,cat.ndjson#1,cat,gauss256,0,0,0.00231,19,eyeglasses,0.33263,pear,0.13494,eye,0.11735,1,0.26706
+air_dev,cloud.ndjson#0,cloud,gauss256,0,1,0.00035,3,umbrella,0.9968,bird,0.00198,cloud,0.00035,0,0.04057
+air_dev,cloud.ndjson#1,cloud,gauss256,0,0,0.01609,9,bird,0.4638,moustache,0.26191,eye,0.04119,1,0.051
+air_dev,crown.ndjson#0,crown,gauss256,0,0,0.07215,6,cloud,0.31907,moon,0.17475,smiley face,0.16727,1,0.08067
+air_dev,crown.ndjson#1,crown,gauss256,0,1,0.28774,2,cloud,0.4761,crown,0.28774,hat,0.06954,1,0.06279
+air_dev,cup.ndjson,cup,gauss256,1,1,0.36459,1,cup,0.36459,moon,0.25495,eyeglasses,0.13821,0,0.09505
+air_dev,dog.ndjson,dog,gauss256,0,1,0.11021,3,moustache,0.46197,cloud,0.18018,dog,0.11021,1,0.06095
+air_dev,eye.ndjson,eye,gauss256,1,1,0.99824,1,eye,0.99824,fish,0.00125,hat,0.00025,0,0.14045
+air_dev,eyeglasses.ndjson#0,eyeglasses,gauss256,0,1,0.15424,2,moustache,0.7702,eyeglasses,0.15424,key,0.05746,1,0.09244
+air_dev,eyeglasses.ndjson#1,eyeglasses,gauss256,0,0,0.00129,5,moon,0.98885,moustache,0.00295,smiley face,0.00222,0,0.16724
+air_dev,moon.ndjson,moon,gauss256,1,1,0.68418,1,moon,0.68418,pear,0.18503,moustache,0.04221,0,0.04894
+air_dev,pear.ndjson,pear,gauss256,0,1,0.2168,2,moon,0.48754,pear,0.2168,lightning,0.1936,1,0.04483
+air_dev,smiley face.ndjson,smiley face,gauss256,1,1,0.97559,1,smiley face,0.97559,moon,0.0163,moustache,0.00415,0,0.01999
+air_dev,tree.ndjson,tree,gauss256,1,1,0.66177,1,tree,0.66177,lightning,0.13702,pear,0.08773,0,0.09489
+air_test,apple.ndjson#0,apple,none,1,1,0.99739,1,apple,0.99739,pear,0.00253,snowman,5e-05,0,0.0
+air_test,apple.ndjson#1,apple,none,1,1,0.94219,1,apple,0.94219,pear,0.05662,snowman,0.0005,0,0.0
+air_test,apple.ndjson#2,apple,none,1,1,0.99731,1,apple,0.99731,pear,0.00221,moustache,0.00032,0,0.0
+air_test,bird.ndjson#0,bird,none,1,1,0.61772,1,bird,0.61772,duck,0.35677,dog,0.01292,0,0.0
+air_test,bird.ndjson#1,bird,none,1,1,0.59793,1,bird,0.59793,tree,0.37415,duck,0.02273,0,0.0
+air_test,bird.ndjson#2,bird,none,1,1,0.9703,1,bird,0.9703,duck,0.02943,tree,0.00024,0,0.0
+air_test,car.ndjson#0,car,none,1,1,0.99952,1,car,0.99952,van,0.00048,eyeglasses,0.0,0,0.0
+air_test,car.ndjson#1,car,none,0,0,0.03047,7,cloud,0.4663,eyeglasses,0.15592,ice cream,0.14669,0,0.0
+air_test,car.ndjson#2,car,none,1,1,0.60335,1,car,0.60335,van,0.39175,dog,0.00401,0,0.0
+air_test,cat.ndjson#0,cat,none,1,1,0.90686,1,cat,0.90686,dog,0.09292,duck,0.00011,0,0.0
+air_test,cat.ndjson#1,cat,none,1,1,0.99795,1,cat,0.99795,dog,0.00199,bird,2e-05,0,0.0
+air_test,cat.ndjson#2,cat,none,1,1,0.99991,1,cat,0.99991,sun,3e-05,dog,3e-05,0,0.0
+air_test,cloud.ndjson#0,cloud,none,1,1,0.99864,1,cloud,0.99864,car,0.00127,van,6e-05,0,0.0
+air_test,cloud.ndjson#1,cloud,none,1,1,0.99963,1,cloud,0.99963,key,0.00016,bird,0.00011,0,0.0
+air_test,cloud.ndjson#2,cloud,none,1,1,0.99991,1,cloud,0.99991,key,5e-05,van,2e-05,0,0.0
+air_test,crown.ndjson#0,crown,none,1,1,0.99998,1,crown,0.99998,key,2e-05,envelope,0.0,0,0.0
+air_test,crown.ndjson#1,crown,none,1,1,0.99952,1,crown,0.99952,key,0.00027,fish,0.00015,0,0.0
+air_test,crown.ndjson#2,crown,none,1,1,1.0,1,crown,1.0,house,0.0,moon,0.0,0,0.0
+air_test,cup.ndjson#0,cup,none,1,1,0.87231,1,cup,0.87231,mug,0.09446,ladder,0.01571,0,0.0
+air_test,cup.ndjson#1,cup,none,1,1,0.9776,1,cup,0.9776,mug,0.01771,crown,0.00188,0,0.0
+air_test,cup.ndjson#2,cup,none,0,1,0.1765,2,ladder,0.66217,cup,0.1765,cat,0.14323,0,0.0
+air_test,dog.ndjson#0,dog,none,1,1,0.9921,1,dog,0.9921,cat,0.00545,key,0.00163,0,0.0
+air_test,dog.ndjson#1,dog,none,1,1,0.99978,1,dog,0.99978,moon,8e-05,cat,7e-05,0,0.0
+air_test,dog.ndjson#2,dog,none,1,1,0.99999,1,dog,0.99999,cat,1e-05,moon,0.0,0,0.0
+air_test,duck.ndjson#0,duck,none,0,1,0.16361,2,bird,0.80646,duck,0.16361,moustache,0.01352,0,0.0
+air_test,duck.ndjson#1,duck,none,0,1,0.20666,2,bird,0.79294,duck,0.20666,cloud,0.00027,0,0.0
+air_test,duck.ndjson#2,duck,none,1,1,0.91648,1,duck,0.91648,bird,0.07222,moustache,0.00859,0,0.0
+air_test,envelope.ndjson#0,envelope,none,1,1,0.99999,1,envelope,0.99999,crown,1e-05,fish,0.0,0,0.0
+air_test,envelope.ndjson#1,envelope,none,1,1,1.0,1,envelope,1.0,cup,0.0,crown,0.0,0,0.0
+air_test,envelope.ndjson#2,envelope,none,1,1,0.99998,1,envelope,0.99998,cup,2e-05,mug,0.0,0,0.0
+air_test,eye.ndjson#0,eye,none,1,1,0.99981,1,eye,0.99981,dog,8e-05,moon,5e-05,0,0.0
+air_test,eye.ndjson#1,eye,none,1,1,0.99995,1,eye,0.99995,fish,5e-05,moon,0.0,0,0.0
+air_test,eye.ndjson#2,eye,none,0,1,0.23768,2,moon,0.6015,eye,0.23768,smiley face,0.15598,0,0.0
+air_test,eyeglasses.ndjson#0,eyeglasses,none,1,1,0.99961,1,eyeglasses,0.99961,key,0.00012,cloud,8e-05,0,0.0
+air_test,eyeglasses.ndjson#1,eyeglasses,none,1,1,0.98734,1,eyeglasses,0.98734,key,0.01146,cup,0.0005,0,0.0
+air_test,eyeglasses.ndjson#2,eyeglasses,none,1,1,0.96796,1,eyeglasses,0.96796,cup,0.01755,key,0.01045,0,0.0
+air_test,fish.ndjson#0,fish,none,1,1,0.99931,1,fish,0.99931,moustache,0.00037,hat,0.00016,0,0.0
+air_test,fish.ndjson#1,fish,none,1,1,0.99989,1,fish,0.99989,bird,3e-05,key,3e-05,0,0.0
+air_test,fish.ndjson#2,fish,none,1,1,0.98869,1,fish,0.98869,key,0.01002,bird,0.00096,0,0.0
+air_test,hat.ndjson#0,hat,none,1,1,0.99993,1,hat,0.99993,mug,2e-05,moon,1e-05,0,0.0
+air_test,hat.ndjson#1,hat,none,1,1,0.99989,1,hat,0.99989,moon,3e-05,cloud,3e-05,0,0.0
+air_test,hat.ndjson#2,hat,none,1,1,0.98625,1,hat,0.98625,moustache,0.00783,house,0.00119,0,0.0
+air_test,house.ndjson#0,house,none,1,1,0.99999,1,house,0.99999,dog,1e-05,cat,0.0,0,0.0
+air_test,house.ndjson#1,house,none,1,1,0.99812,1,house,0.99812,hat,0.00128,ladder,0.00018,0,0.0
+air_test,house.ndjson#2,house,none,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.0
+air_test,ice cream.ndjson#0,ice cream,none,1,1,0.99998,1,ice cream,0.99998,snowman,1e-05,bird,1e-05,0,0.0
+air_test,ice cream.ndjson#1,ice cream,none,1,1,1.0,1,ice cream,1.0,bird,0.0,snowman,0.0,0,0.0
+air_test,ice cream.ndjson#2,ice cream,none,1,1,1.0,1,ice cream,1.0,snowman,0.0,lightning,0.0,0,0.0
+air_test,key.ndjson#0,key,none,1,1,0.69879,1,key,0.69879,dog,0.24491,van,0.03267,0,0.0
+air_test,key.ndjson#1,key,none,1,1,0.96029,1,key,0.96029,dog,0.02886,duck,0.00645,0,0.0
+air_test,key.ndjson#2,key,none,1,1,0.95591,1,key,0.95591,lightning,0.01346,moon,0.01213,0,0.0
+air_test,ladder.ndjson#0,ladder,none,1,1,1.0,1,ladder,1.0,cup,0.0,cat,0.0,0,0.0
+air_test,ladder.ndjson#1,ladder,none,1,1,0.98327,1,ladder,0.98327,dog,0.01118,cat,0.00432,0,0.0
+air_test,ladder.ndjson#2,ladder,none,1,1,1.0,1,ladder,1.0,cup,0.0,cat,0.0,0,0.0
+air_test,lightning.ndjson#0,lightning,none,1,1,0.99999,1,lightning,0.99999,tree,1e-05,ice cream,0.0,0,0.0
+air_test,lightning.ndjson#1,lightning,none,1,1,0.99929,1,lightning,0.99929,star,0.00066,bird,3e-05,0,0.0
+air_test,lightning.ndjson#2,lightning,none,1,1,0.99997,1,lightning,0.99997,bird,1e-05,star,1e-05,0,0.0
+air_test,moon.ndjson#0,moon,none,1,1,0.99995,1,moon,0.99995,apple,2e-05,eye,1e-05,0,0.0
+air_test,moon.ndjson#1,moon,none,1,1,0.96754,1,moon,0.96754,pear,0.01579,key,0.00757,0,0.0
+air_test,moon.ndjson#2,moon,none,1,1,0.89956,1,moon,0.89956,lightning,0.04469,bird,0.03789,0,0.0
+air_test,moustache.ndjson#0,moustache,none,1,1,0.99999,1,moustache,0.99999,bird,0.0,fish,0.0,0,0.0
+air_test,moustache.ndjson#1,moustache,none,1,1,0.99969,1,moustache,0.99969,eyeglasses,0.00013,key,0.00013,0,0.0
+air_test,moustache.ndjson#2,moustache,none,1,1,0.99982,1,moustache,0.99982,bird,0.00012,duck,2e-05,0,0.0
+air_test,mug.ndjson#0,mug,none,1,1,0.88256,1,mug,0.88256,cup,0.11503,fish,0.00212,0,0.0
+air_test,mug.ndjson#1,mug,none,0,1,0.39688,2,cup,0.47506,mug,0.39688,envelope,0.09513,0,0.0
+air_test,mug.ndjson#2,mug,none,0,0,0.00332,11,fish,0.22477,eyeglasses,0.22175,pear,0.14953,0,0.0
+air_test,pear.ndjson#0,pear,none,1,1,0.99191,1,pear,0.99191,key,0.00715,moon,0.00062,0,0.0
+air_test,pear.ndjson#1,pear,none,1,1,0.99973,1,pear,0.99973,apple,0.00019,cloud,3e-05,0,0.0
+air_test,pear.ndjson#2,pear,none,1,1,0.99812,1,pear,0.99812,moon,0.00087,key,0.0008,0,0.0
+air_test,smiley face.ndjson#0,smiley face,none,1,1,0.98969,1,smiley face,0.98969,moustache,0.00579,moon,0.00412,0,0.0
+air_test,smiley face.ndjson#1,smiley face,none,1,1,0.99842,1,smiley face,0.99842,moon,0.0009,moustache,0.00026,0,0.0
+air_test,smiley face.ndjson#2,smiley face,none,1,1,0.94893,1,smiley face,0.94893,lightning,0.0127,moustache,0.00848,0,0.0
+air_test,snowman.ndjson#0,snowman,none,1,1,0.7994,1,snowman,0.7994,key,0.18185,ice cream,0.01069,0,0.0
+air_test,snowman.ndjson#1,snowman,none,1,1,0.99999,1,snowman,0.99999,key,1e-05,cat,0.0,0,0.0
+air_test,snowman.ndjson#2,snowman,none,1,1,0.999,1,snowman,0.999,cat,0.00035,sun,0.00026,0,0.0
+air_test,star.ndjson#0,star,none,1,1,0.99887,1,star,0.99887,fish,0.0011,sun,1e-05,0,0.0
+air_test,star.ndjson#1,star,none,1,1,0.99758,1,star,0.99758,bird,0.0022,fish,0.00013,0,0.0
+air_test,star.ndjson#2,star,none,1,1,0.99938,1,star,0.99938,bird,0.00051,cat,6e-05,0,0.0
+air_test,sun.ndjson#0,sun,none,1,1,0.99946,1,sun,0.99946,cat,0.00052,star,1e-05,0,0.0
+air_test,sun.ndjson#1,sun,none,1,1,1.0,1,sun,1.0,cat,0.0,star,0.0,0,0.0
+air_test,sun.ndjson#2,sun,none,1,1,0.99578,1,sun,0.99578,dog,0.00375,cat,0.00033,0,0.0
+air_test,tree.ndjson#0,tree,none,1,1,0.99995,1,tree,0.99995,bird,3e-05,lightning,1e-05,0,0.0
+air_test,tree.ndjson#1,tree,none,1,1,0.72761,1,tree,0.72761,lightning,0.1036,umbrella,0.05536,0,0.0
+air_test,tree.ndjson#2,tree,none,1,1,0.99999,1,tree,0.99999,umbrella,1e-05,ice cream,0.0,0,0.0
+air_test,umbrella.ndjson#0,umbrella,none,1,1,0.99986,1,umbrella,0.99986,bird,8e-05,house,3e-05,0,0.0
+air_test,umbrella.ndjson#1,umbrella,none,1,1,0.99999,1,umbrella,0.99999,bird,1e-05,eye,0.0,0,0.0
+air_test,umbrella.ndjson#2,umbrella,none,1,1,0.99937,1,umbrella,0.99937,dog,0.00043,bird,0.00018,0,0.0
+air_test,van.ndjson#0,van,none,1,1,0.97544,1,van,0.97544,car,0.02455,cloud,1e-05,0,0.0
+air_test,van.ndjson#1,van,none,1,1,0.95301,1,van,0.95301,car,0.04699,dog,0.0,0,0.0
+air_test,van.ndjson#2,van,none,1,1,0.88955,1,van,0.88955,car,0.11019,key,0.00013,0,0.0
+air_test,apple.ndjson#0,apple,oe_display,1,1,0.99773,1,apple,0.99773,pear,0.00216,snowman,8e-05,0,0.04306
+air_test,apple.ndjson#1,apple,oe_display,1,1,0.93301,1,apple,0.93301,pear,0.06639,snowman,0.00023,0,0.02655
+air_test,apple.ndjson#2,apple,oe_display,1,1,0.99348,1,apple,0.99348,pear,0.00564,cup,0.00032,0,0.03486
+air_test,bird.ndjson#0,bird,oe_display,1,1,0.82737,1,bird,0.82737,duck,0.17013,dog,0.00148,0,0.03013
+air_test,bird.ndjson#1,bird,oe_display,1,1,0.84435,1,bird,0.84435,tree,0.12251,lightning,0.02169,0,0.02369
+air_test,bird.ndjson#2,bird,oe_display,1,1,0.95896,1,bird,0.95896,duck,0.04091,tree,0.00012,0,0.02584
+air_test,car.ndjson#0,car,oe_display,1,1,0.99966,1,car,0.99966,van,0.00034,dog,0.0,0,0.01285
+air_test,car.ndjson#1,car,oe_display,0,1,0.26191,2,ice cream,0.26894,car,0.26191,cloud,0.13643,1,0.02803
+air_test,car.ndjson#2,car,oe_display,1,1,0.82725,1,car,0.82725,van,0.17025,dog,0.00124,0,0.02868
+air_test,cat.ndjson#0,cat,oe_display,1,1,0.92145,1,cat,0.92145,dog,0.07825,duck,0.00016,0,0.03853
+air_test,cat.ndjson#1,cat,oe_display,1,1,0.99666,1,cat,0.99666,dog,0.00328,bird,2e-05,0,0.04425
+air_test,cat.ndjson#2,cat,oe_display,1,1,0.99994,1,cat,0.99994,dog,4e-05,bird,1e-05,0,0.03313
+air_test,cloud.ndjson#0,cloud,oe_display,1,1,0.99935,1,cloud,0.99935,car,0.00059,van,4e-05,0,0.01244
+air_test,cloud.ndjson#1,cloud,oe_display,1,1,0.99989,1,cloud,0.99989,key,6e-05,bird,2e-05,0,0.01606
+air_test,cloud.ndjson#2,cloud,oe_display,1,1,0.9975,1,cloud,0.9975,moustache,0.00077,fish,0.00067,0,0.02121
+air_test,crown.ndjson#0,crown,oe_display,1,1,1.0,1,crown,1.0,key,0.0,envelope,0.0,0,0.02416
+air_test,crown.ndjson#1,crown,oe_display,1,1,0.99926,1,crown,0.99926,key,0.00061,fish,9e-05,0,0.01836
+air_test,crown.ndjson#2,crown,oe_display,1,1,1.0,1,crown,1.0,house,0.0,dog,0.0,0,0.04017
+air_test,cup.ndjson#0,cup,oe_display,1,1,0.88388,1,cup,0.88388,mug,0.08855,ladder,0.02582,0,0.03665
+air_test,cup.ndjson#1,cup,oe_display,1,1,0.97651,1,cup,0.97651,mug,0.0216,cat,0.0009,0,0.03839
+air_test,cup.ndjson#2,cup,oe_display,0,1,0.18189,2,ladder,0.7585,cup,0.18189,cat,0.05664,0,0.05802
+air_test,dog.ndjson#0,dog,oe_display,1,1,0.99562,1,dog,0.99562,cat,0.00303,key,0.00096,0,0.01588
+air_test,dog.ndjson#1,dog,oe_display,1,1,0.9997,1,dog,0.9997,moon,8e-05,house,7e-05,0,0.03304
+air_test,dog.ndjson#2,dog,oe_display,1,1,1.0,1,dog,1.0,cat,0.0,moon,0.0,0,0.03884
+air_test,duck.ndjson#0,duck,oe_display,0,1,0.20766,2,bird,0.74865,duck,0.20766,hat,0.0217,0,0.01679
+air_test,duck.ndjson#1,duck,oe_display,0,1,0.35063,2,bird,0.64922,duck,0.35063,dog,5e-05,0,0.02124
+air_test,duck.ndjson#2,duck,oe_display,1,1,0.91763,1,duck,0.91763,bird,0.07856,dog,0.00231,0,0.0176
+air_test,envelope.ndjson#0,envelope,oe_display,1,1,0.99999,1,envelope,0.99999,crown,1e-05,fish,0.0,0,0.03244
+air_test,envelope.ndjson#1,envelope,oe_display,1,1,1.0,1,envelope,1.0,cup,0.0,crown,0.0,0,0.0445
+air_test,envelope.ndjson#2,envelope,oe_display,1,1,0.99998,1,envelope,0.99998,cup,1e-05,mug,0.0,0,0.07786
+air_test,eye.ndjson#0,eye,oe_display,1,1,0.99987,1,eye,0.99987,moon,7e-05,dog,3e-05,0,0.02538
+air_test,eye.ndjson#1,eye,oe_display,1,1,0.99991,1,eye,0.99991,fish,8e-05,moon,0.0,0,0.01819
+air_test,eye.ndjson#2,eye,oe_display,0,1,0.06298,2,moon,0.90796,eye,0.06298,smiley face,0.02729,0,0.06391
+air_test,eyeglasses.ndjson#0,eyeglasses,oe_display,1,1,0.9993,1,eyeglasses,0.9993,eye,0.00022,key,0.0002,0,0.01368
+air_test,eyeglasses.ndjson#1,eyeglasses,oe_display,1,1,0.99345,1,eyeglasses,0.99345,key,0.00585,cup,0.00025,0,0.00954
+air_test,eyeglasses.ndjson#2,eyeglasses,oe_display,1,1,0.99247,1,eyeglasses,0.99247,cup,0.00598,key,0.0007,0,0.01794
+air_test,fish.ndjson#0,fish,oe_display,1,1,0.99185,1,fish,0.99185,moustache,0.00552,hat,0.00156,0,0.02349
+air_test,fish.ndjson#1,fish,oe_display,1,1,0.9999,1,fish,0.9999,key,3e-05,envelope,3e-05,0,0.02764
+air_test,fish.ndjson#2,fish,oe_display,1,1,0.99432,1,fish,0.99432,key,0.00519,bird,0.00027,0,0.02254
+air_test,hat.ndjson#0,hat,oe_display,1,1,0.99987,1,hat,0.99987,mug,8e-05,cup,5e-05,0,0.02911
+air_test,hat.ndjson#1,hat,oe_display,1,1,0.99984,1,hat,0.99984,cloud,6e-05,moon,4e-05,0,0.0159
+air_test,hat.ndjson#2,hat,oe_display,1,1,0.99443,1,hat,0.99443,house,0.00141,envelope,0.00097,0,0.01281
+air_test,house.ndjson#0,house,oe_display,1,1,1.0,1,house,1.0,dog,0.0,cat,0.0,0,0.025
+air_test,house.ndjson#1,house,oe_display,1,1,0.99814,1,house,0.99814,hat,0.00109,ice cream,0.00033,0,0.02579
+air_test,house.ndjson#2,house,oe_display,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.02459
+air_test,ice cream.ndjson#0,ice cream,oe_display,1,1,0.99998,1,ice cream,0.99998,snowman,1e-05,bird,0.0,0,0.03244
+air_test,ice cream.ndjson#1,ice cream,oe_display,1,1,1.0,1,ice cream,1.0,hat,0.0,bird,0.0,0,0.02229
+air_test,ice cream.ndjson#2,ice cream,oe_display,1,1,1.0,1,ice cream,1.0,cup,0.0,snowman,0.0,0,0.02657
+air_test,key.ndjson#0,key,oe_display,1,1,0.60324,1,key,0.60324,dog,0.21983,van,0.13278,0,0.02005
+air_test,key.ndjson#1,key,oe_display,1,1,0.94239,1,key,0.94239,dog,0.04071,duck,0.01328,0,0.04846
+air_test,key.ndjson#2,key,oe_display,1,1,0.9603,1,key,0.9603,dog,0.01101,moon,0.01033,0,0.02105
+air_test,ladder.ndjson#0,ladder,oe_display,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.02981
+air_test,ladder.ndjson#1,ladder,oe_display,1,1,0.9604,1,ladder,0.9604,cup,0.01653,dog,0.01278,0,0.13007
+air_test,ladder.ndjson#2,ladder,oe_display,1,1,1.0,1,ladder,1.0,cup,0.0,cat,0.0,0,0.02447
+air_test,lightning.ndjson#0,lightning,oe_display,1,1,0.99999,1,lightning,0.99999,tree,0.0,ice cream,0.0,0,0.01307
+air_test,lightning.ndjson#1,lightning,oe_display,1,1,0.99887,1,lightning,0.99887,star,0.00105,bird,3e-05,0,0.02096
+air_test,lightning.ndjson#2,lightning,oe_display,1,1,0.99998,1,lightning,0.99998,bird,1e-05,star,0.0,0,0.01103
+air_test,moon.ndjson#0,moon,oe_display,1,1,0.99996,1,moon,0.99996,apple,2e-05,eye,1e-05,0,0.02208
+air_test,moon.ndjson#1,moon,oe_display,1,1,0.95053,1,moon,0.95053,pear,0.03614,key,0.00737,0,0.04296
+air_test,moon.ndjson#2,moon,oe_display,1,1,0.97891,1,moon,0.97891,lightning,0.00785,bird,0.00646,0,0.02912
+air_test,moustache.ndjson#0,moustache,oe_display,1,1,1.0,1,moustache,1.0,eyeglasses,0.0,bird,0.0,0,0.01352
+air_test,moustache.ndjson#1,moustache,oe_display,1,1,0.99963,1,moustache,0.99963,eyeglasses,0.00022,key,0.00012,0,0.02082
+air_test,moustache.ndjson#2,moustache,oe_display,1,1,0.99989,1,moustache,0.99989,bird,9e-05,duck,2e-05,0,0.00852
+air_test,mug.ndjson#0,mug,oe_display,1,1,0.77592,1,mug,0.77592,cup,0.22346,fish,0.00057,0,0.0465
+air_test,mug.ndjson#1,mug,oe_display,1,1,0.46181,1,mug,0.46181,cup,0.39741,envelope,0.13193,1,0.03198
+air_test,mug.ndjson#2,mug,oe_display,0,0,0.02401,6,cup,0.49509,fish,0.23007,eyeglasses,0.10867,1,0.02676
+air_test,pear.ndjson#0,pear,oe_display,1,1,0.99691,1,pear,0.99691,key,0.00262,moon,0.00015,0,0.01778
+air_test,pear.ndjson#1,pear,oe_display,1,1,0.99982,1,pear,0.99982,apple,0.00013,snowman,1e-05,0,0.0266
+air_test,pear.ndjson#2,pear,oe_display,1,1,0.9993,1,pear,0.9993,key,0.00035,moon,0.00029,0,0.02854
+air_test,smiley face.ndjson#0,smiley face,oe_display,1,1,0.99587,1,smiley face,0.99587,moon,0.00335,moustache,0.00058,0,0.03993
+air_test,smiley face.ndjson#1,smiley face,oe_display,1,1,0.99917,1,smiley face,0.99917,moon,0.00065,mug,4e-05,0,0.06194
+air_test,smiley face.ndjson#2,smiley face,oe_display,1,1,0.9722,1,smiley face,0.9722,crown,0.0105,pear,0.00404,0,0.03035
+air_test,snowman.ndjson#0,snowman,oe_display,1,1,0.7814,1,snowman,0.7814,key,0.17642,ice cream,0.03234,0,0.01345
+air_test,snowman.ndjson#1,snowman,oe_display,1,1,0.99999,1,snowman,0.99999,key,1e-05,cup,0.0,0,0.01733
+air_test,snowman.ndjson#2,snowman,oe_display,1,1,0.9981,1,snowman,0.9981,sun,0.00091,cat,0.00039,0,0.02463
+air_test,star.ndjson#0,star,oe_display,1,1,0.99885,1,star,0.99885,fish,0.00114,sun,0.0,0,0.02728
+air_test,star.ndjson#1,star,oe_display,1,1,0.99145,1,star,0.99145,bird,0.00742,fish,0.00076,0,0.02209
+air_test,star.ndjson#2,star,oe_display,1,1,0.99977,1,star,0.99977,bird,0.00018,crown,2e-05,0,0.02368
+air_test,sun.ndjson#0,sun,oe_display,1,1,0.99901,1,sun,0.99901,cat,0.00097,bird,1e-05,0,0.0353
+air_test,sun.ndjson#1,sun,oe_display,1,1,1.0,1,sun,1.0,cat,0.0,star,0.0,0,0.02143
+air_test,sun.ndjson#2,sun,oe_display,1,1,0.99906,1,sun,0.99906,dog,0.00074,tree,8e-05,0,0.0637
+air_test,tree.ndjson#0,tree,oe_display,1,1,0.99934,1,tree,0.99934,bird,0.00034,umbrella,0.0002,0,0.03417
+air_test,tree.ndjson#1,tree,oe_display,1,1,0.70211,1,tree,0.70211,umbrella,0.07354,lightning,0.05343,0,0.04061
+air_test,tree.ndjson#2,tree,oe_display,1,1,0.99997,1,tree,0.99997,umbrella,2e-05,ice cream,1e-05,0,0.02703
+air_test,umbrella.ndjson#0,umbrella,oe_display,1,1,0.99995,1,umbrella,0.99995,bird,3e-05,house,1e-05,0,0.01263
+air_test,umbrella.ndjson#1,umbrella,oe_display,1,1,1.0,1,umbrella,1.0,bird,0.0,eye,0.0,0,0.02777
+air_test,umbrella.ndjson#2,umbrella,oe_display,1,1,0.9978,1,umbrella,0.9978,bird,0.00193,dog,0.0002,0,0.04597
+air_test,van.ndjson#0,van,oe_display,1,1,0.9784,1,van,0.9784,car,0.0216,dog,0.0,0,0.01908
+air_test,van.ndjson#1,van,oe_display,1,1,0.94062,1,van,0.94062,car,0.05938,dog,0.0,0,0.0221
+air_test,van.ndjson#2,van,oe_display,1,1,0.88381,1,van,0.88381,car,0.11601,eyeglasses,0.00015,0,0.03003
+air_test,apple.ndjson#0,apple,oe_strong,1,1,0.99831,1,apple,0.99831,pear,0.0015,snowman,0.00013,0,0.07634
+air_test,apple.ndjson#1,apple,oe_strong,1,1,0.8776,1,apple,0.8776,pear,0.12153,snowman,0.00024,0,0.04121
+air_test,apple.ndjson#2,apple,oe_strong,1,1,0.93706,1,apple,0.93706,pear,0.0508,cup,0.00828,0,0.05611
+air_test,bird.ndjson#0,bird,oe_strong,1,1,0.96319,1,bird,0.96319,duck,0.03566,dog,0.00094,0,0.05801
+air_test,bird.ndjson#1,bird,oe_strong,1,1,0.89246,1,bird,0.89246,tree,0.06567,lightning,0.02837,0,0.04545
+air_test,bird.ndjson#2,bird,oe_strong,1,1,0.96299,1,bird,0.96299,duck,0.0367,tree,0.0003,0,0.05111
+air_test,car.ndjson#0,car,oe_strong,1,1,0.99952,1,car,0.99952,van,0.00048,dog,0.0,0,0.02313
+air_test,car.ndjson#1,car,oe_strong,1,1,0.67243,1,car,0.67243,van,0.26513,cup,0.01915,1,0.10181
+air_test,car.ndjson#2,car,oe_strong,1,1,0.78026,1,car,0.78026,van,0.21909,dog,0.00024,0,0.05295
+air_test,cat.ndjson#0,cat,oe_strong,1,1,0.91901,1,cat,0.91901,dog,0.08079,duck,8e-05,0,0.07595
+air_test,cat.ndjson#1,cat,oe_strong,1,1,0.99046,1,cat,0.99046,dog,0.00942,cup,3e-05,0,0.08736
+air_test,cat.ndjson#2,cat,oe_strong,1,1,0.99985,1,cat,0.99985,sun,8e-05,dog,4e-05,0,0.04479
+air_test,cloud.ndjson#0,cloud,oe_strong,1,1,0.99695,1,cloud,0.99695,car,0.00269,van,0.00029,0,0.01938
+air_test,cloud.ndjson#1,cloud,oe_strong,1,1,0.99849,1,cloud,0.99849,bird,0.00027,moustache,0.00027,0,0.02346
+air_test,cloud.ndjson#2,cloud,oe_strong,1,1,0.96255,1,cloud,0.96255,van,0.01332,fish,0.01295,0,0.03793
+air_test,crown.ndjson#0,crown,oe_strong,1,1,1.0,1,crown,1.0,key,0.0,fish,0.0,0,0.03181
+air_test,crown.ndjson#1,crown,oe_strong,1,1,0.86924,1,crown,0.86924,key,0.09724,cloud,0.0307,0,0.03861
+air_test,crown.ndjson#2,crown,oe_strong,1,1,1.0,1,crown,1.0,house,0.0,envelope,0.0,0,0.07278
+air_test,cup.ndjson#0,cup,oe_strong,1,1,0.91377,1,cup,0.91377,mug,0.05158,ladder,0.03369,0,0.06444
+air_test,cup.ndjson#1,cup,oe_strong,1,1,0.97017,1,cup,0.97017,mug,0.02872,cat,0.00037,0,0.07151
+air_test,cup.ndjson#2,cup,oe_strong,0,1,0.09029,2,ladder,0.90879,cup,0.09029,cat,0.00068,0,0.0944
+air_test,dog.ndjson#0,dog,oe_strong,1,1,0.99817,1,dog,0.99817,cat,0.00126,key,0.00026,0,0.02816
+air_test,dog.ndjson#1,dog,oe_strong,1,1,0.99867,1,dog,0.99867,fish,0.00073,smiley face,0.00013,0,0.07045
+air_test,dog.ndjson#2,dog,oe_strong,1,1,0.99999,1,dog,0.99999,cat,0.0,duck,0.0,0,0.07382
+air_test,duck.ndjson#0,duck,oe_strong,0,1,0.22402,2,bird,0.71861,duck,0.22402,hat,0.0284,0,0.02192
+air_test,duck.ndjson#1,duck,oe_strong,0,1,0.33959,2,bird,0.66007,duck,0.33959,dog,0.00012,0,0.03425
+air_test,duck.ndjson#2,duck,oe_strong,1,1,0.93946,1,duck,0.93946,bird,0.05735,dog,0.00295,0,0.03438
+air_test,envelope.ndjson#0,envelope,oe_strong,1,1,1.0,1,envelope,1.0,crown,0.0,mug,0.0,0,0.05918
+air_test,envelope.ndjson#1,envelope,oe_strong,1,1,1.0,1,envelope,1.0,cup,0.0,mug,0.0,0,0.08356
+air_test,envelope.ndjson#2,envelope,oe_strong,1,1,0.99983,1,envelope,0.99983,cup,0.00015,mug,2e-05,0,0.12615
+air_test,eye.ndjson#0,eye,oe_strong,1,1,0.99983,1,eye,0.99983,moon,0.00011,smiley face,3e-05,0,0.04303
+air_test,eye.ndjson#1,eye,oe_strong,1,1,0.99963,1,eye,0.99963,fish,0.00036,moon,0.0,0,0.04341
+air_test,eye.ndjson#2,eye,oe_strong,0,1,0.00767,3,moon,0.93413,smiley face,0.05515,eye,0.00767,0,0.14133
+air_test,eyeglasses.ndjson#0,eyeglasses,oe_strong,1,1,0.99695,1,eyeglasses,0.99695,key,0.0018,eye,0.00033,0,0.02003
+air_test,eyeglasses.ndjson#1,eyeglasses,oe_strong,1,1,0.99159,1,eyeglasses,0.99159,key,0.00777,cup,0.00025,0,0.01454
+air_test,eyeglasses.ndjson#2,eyeglasses,oe_strong,1,1,0.97105,1,eyeglasses,0.97105,cup,0.02142,envelope,0.00275,0,0.04154
+air_test,fish.ndjson#0,fish,oe_strong,1,1,0.98142,1,fish,0.98142,moustache,0.0113,hat,0.00286,0,0.05264
+air_test,fish.ndjson#1,fish,oe_strong,1,1,0.99992,1,fish,0.99992,envelope,5e-05,key,1e-05,0,0.05409
+air_test,fish.ndjson#2,fish,oe_strong,1,1,0.99777,1,fish,0.99777,key,0.00208,moustache,6e-05,0,0.0434
+air_test,hat.ndjson#0,hat,oe_strong,1,1,0.99998,1,hat,0.99998,mug,1e-05,cup,1e-05,0,0.04617
+air_test,hat.ndjson#1,hat,oe_strong,1,1,0.99997,1,hat,0.99997,cloud,1e-05,moon,1e-05,0,0.02269
+air_test,hat.ndjson#2,hat,oe_strong,1,1,0.9969,1,hat,0.9969,house,0.00081,envelope,0.00056,0,0.01797
+air_test,house.ndjson#0,house,oe_strong,1,1,0.99999,1,house,0.99999,dog,0.0,hat,0.0,0,0.04597
+air_test,house.ndjson#1,house,oe_strong,1,1,0.99918,1,house,0.99918,hat,0.00036,ice cream,0.00024,0,0.06767
+air_test,house.ndjson#2,house,oe_strong,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.0401
+air_test,ice cream.ndjson#0,ice cream,oe_strong,1,1,1.0,1,ice cream,1.0,snowman,0.0,bird,0.0,0,0.08433
+air_test,ice cream.ndjson#1,ice cream,oe_strong,1,1,1.0,1,ice cream,1.0,cup,0.0,hat,0.0,0,0.03855
+air_test,ice cream.ndjson#2,ice cream,oe_strong,1,1,1.0,1,ice cream,1.0,cup,0.0,lightning,0.0,0,0.05631
+air_test,key.ndjson#0,key,oe_strong,1,1,0.64738,1,key,0.64738,van,0.16234,dog,0.15613,0,0.02338
+air_test,key.ndjson#1,key,oe_strong,1,1,0.9606,1,key,0.9606,dog,0.03284,duck,0.00534,0,0.0543
+air_test,key.ndjson#2,key,oe_strong,1,1,0.96881,1,key,0.96881,lightning,0.00751,moon,0.00671,0,0.0352
+air_test,ladder.ndjson#0,ladder,oe_strong,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.05474
+air_test,ladder.ndjson#1,ladder,oe_strong,1,1,0.99264,1,ladder,0.99264,cup,0.00468,mug,0.00107,0,0.23614
+air_test,ladder.ndjson#2,ladder,oe_strong,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.04265
+air_test,lightning.ndjson#0,lightning,oe_strong,1,1,0.99998,1,lightning,0.99998,ice cream,1e-05,tree,1e-05,0,0.02849
+air_test,lightning.ndjson#1,lightning,oe_strong,1,1,0.99966,1,lightning,0.99966,star,0.00031,ice cream,2e-05,0,0.03793
+air_test,lightning.ndjson#2,lightning,oe_strong,1,1,0.99999,1,lightning,0.99999,star,0.0,bird,0.0,0,0.0213
+air_test,moon.ndjson#0,moon,oe_strong,1,1,0.99994,1,moon,0.99994,apple,3e-05,eye,1e-05,0,0.0368
+air_test,moon.ndjson#1,moon,oe_strong,1,1,0.96247,1,moon,0.96247,pear,0.0258,key,0.00461,0,0.07126
+air_test,moon.ndjson#2,moon,oe_strong,1,1,0.96865,1,moon,0.96865,bird,0.00935,pear,0.00903,0,0.04982
+air_test,moustache.ndjson#0,moustache,oe_strong,1,1,1.0,1,moustache,1.0,eyeglasses,0.0,bird,0.0,0,0.02056
+air_test,moustache.ndjson#1,moustache,oe_strong,1,1,0.99976,1,moustache,0.99976,eyeglasses,0.00016,key,6e-05,0,0.02832
+air_test,moustache.ndjson#2,moustache,oe_strong,1,1,0.99994,1,moustache,0.99994,bird,5e-05,duck,1e-05,0,0.0165
+air_test,mug.ndjson#0,mug,oe_strong,1,1,0.56989,1,mug,0.56989,cup,0.43,van,5e-05,0,0.07543
+air_test,mug.ndjson#1,mug,oe_strong,1,1,0.64658,1,mug,0.64658,cup,0.24946,envelope,0.0877,1,0.06887
+air_test,mug.ndjson#2,mug,oe_strong,0,1,0.07361,2,cup,0.82242,mug,0.07361,fish,0.05888,1,0.04415
+air_test,pear.ndjson#0,pear,oe_strong,1,1,0.99913,1,pear,0.99913,key,0.00061,snowman,7e-05,0,0.03094
+air_test,pear.ndjson#1,pear,oe_strong,1,1,0.99993,1,pear,0.99993,apple,5e-05,hat,1e-05,0,0.05504
+air_test,pear.ndjson#2,pear,oe_strong,1,1,0.99952,1,pear,0.99952,moon,0.00028,key,0.00013,0,0.05081
+air_test,smiley face.ndjson#0,smiley face,oe_strong,1,1,0.99603,1,smiley face,0.99603,moon,0.00225,moustache,0.00148,0,0.08113
+air_test,smiley face.ndjson#1,smiley face,oe_strong,1,1,0.99953,1,smiley face,0.99953,moon,0.0002,mug,0.00016,0,0.12687
+air_test,smiley face.ndjson#2,smiley face,oe_strong,1,1,0.9819,1,smiley face,0.9819,crown,0.00615,cup,0.00256,0,0.05324
+air_test,snowman.ndjson#0,snowman,oe_strong,1,1,0.48219,1,snowman,0.48219,ladder,0.21691,key,0.13737,0,0.02281
+air_test,snowman.ndjson#1,snowman,oe_strong,1,1,0.99999,1,snowman,0.99999,key,0.0,cup,0.0,0,0.02276
+air_test,snowman.ndjson#2,snowman,oe_strong,1,1,0.99959,1,snowman,0.99959,sun,0.00027,eye,6e-05,0,0.04524
+air_test,star.ndjson#0,star,oe_strong,1,1,0.9985,1,star,0.9985,fish,0.00146,bird,2e-05,0,0.04704
+air_test,star.ndjson#1,star,oe_strong,1,1,0.98152,1,star,0.98152,bird,0.0143,fish,0.00312,0,0.04792
+air_test,star.ndjson#2,star,oe_strong,1,1,0.99991,1,star,0.99991,bird,5e-05,crown,3e-05,0,0.05138
+air_test,sun.ndjson#0,sun,oe_strong,1,1,0.99996,1,sun,0.99996,cat,4e-05,bird,0.0,0,0.06608
+air_test,sun.ndjson#1,sun,oe_strong,1,1,1.0,1,sun,1.0,star,0.0,cat,0.0,0,0.04795
+air_test,sun.ndjson#2,sun,oe_strong,1,1,0.99916,1,sun,0.99916,dog,0.00056,bird,0.0002,0,0.1246
+air_test,tree.ndjson#0,tree,oe_strong,1,1,0.99921,1,tree,0.99921,bird,0.00043,lightning,0.00015,0,0.05507
+air_test,tree.ndjson#1,tree,oe_strong,0,0,0.14587,4,umbrella,0.31132,lightning,0.28749,key,0.16651,1,0.06755
+air_test,tree.ndjson#2,tree,oe_strong,1,1,0.99925,1,tree,0.99925,umbrella,0.0004,ice cream,0.00023,0,0.07637
+air_test,umbrella.ndjson#0,umbrella,oe_strong,1,1,0.99993,1,umbrella,0.99993,bird,5e-05,house,2e-05,0,0.02477
+air_test,umbrella.ndjson#1,umbrella,oe_strong,1,1,1.0,1,umbrella,1.0,bird,0.0,eyeglasses,0.0,0,0.04968
+air_test,umbrella.ndjson#2,umbrella,oe_strong,1,1,0.99656,1,umbrella,0.99656,bird,0.00246,house,0.00086,0,0.06449
+air_test,van.ndjson#0,van,oe_strong,1,1,0.98119,1,van,0.98119,car,0.01881,cloud,0.0,0,0.02784
+air_test,van.ndjson#1,van,oe_strong,1,1,0.98213,1,van,0.98213,car,0.01787,dog,0.0,0,0.03754
+air_test,van.ndjson#2,van,oe_strong,1,1,0.89153,1,van,0.89153,car,0.10833,eyeglasses,0.00011,0,0.05361
+air_test,apple.ndjson#0,apple,oe_xstrong,0,1,0.12213,2,pear,0.86883,apple,0.12213,moon,0.00651,1,0.18302
+air_test,apple.ndjson#1,apple,oe_xstrong,0,1,0.02787,2,pear,0.94554,apple,0.02787,sun,0.01146,1,0.18033
+air_test,apple.ndjson#2,apple,oe_xstrong,0,1,0.05363,2,pear,0.90217,apple,0.05363,moon,0.03518,1,0.18971
+air_test,bird.ndjson#0,bird,oe_xstrong,0,0,0.03723,7,dog,0.26526,cloud,0.25247,moustache,0.17239,1,0.19879
+air_test,bird.ndjson#1,bird,oe_xstrong,1,1,0.86199,1,bird,0.86199,tree,0.07389,cloud,0.02323,0,0.19761
+air_test,bird.ndjson#2,bird,oe_xstrong,0,1,0.36813,2,tree,0.58319,bird,0.36813,duck,0.02444,1,0.20536
+air_test,car.ndjson#0,car,oe_xstrong,1,1,0.59238,1,car,0.59238,van,0.19743,moustache,0.16465,0,0.11965
+air_test,car.ndjson#1,car,oe_xstrong,0,1,0.35459,2,van,0.56767,car,0.35459,cloud,0.07452,1,0.28119
+air_test,car.ndjson#2,car,oe_xstrong,0,0,0.07237,5,van,0.51945,dog,0.11516,fish,0.09969,1,0.24523
+air_test,cat.ndjson#0,cat,oe_xstrong,0,0,0.01648,6,bird,0.32183,duck,0.27002,dog,0.20192,1,0.22175
+air_test,cat.ndjson#1,cat,oe_xstrong,0,1,0.14815,3,sun,0.33277,lightning,0.3287,cat,0.14815,1,0.29069
+air_test,cat.ndjson#2,cat,oe_xstrong,1,1,0.65366,1,cat,0.65366,sun,0.13478,bird,0.06439,0,0.20618
+air_test,cloud.ndjson#0,cloud,oe_xstrong,0,1,0.37494,2,hat,0.40506,cloud,0.37494,eye,0.10058,1,0.09465
+air_test,cloud.ndjson#1,cloud,oe_xstrong,0,0,0.01938,4,hat,0.75988,eye,0.10671,smiley face,0.03732,1,0.09316
+air_test,cloud.ndjson#2,cloud,oe_xstrong,0,1,0.12663,3,eye,0.51118,hat,0.2298,cloud,0.12663,1,0.08602
+air_test,crown.ndjson#0,crown,oe_xstrong,0,1,0.0015,2,cloud,0.99518,crown,0.0015,fish,0.00121,1,0.12635
+air_test,crown.ndjson#1,crown,oe_xstrong,0,0,7e-05,11,cloud,0.99438,fish,0.00151,moustache,0.00144,1,0.12426
+air_test,crown.ndjson#2,crown,oe_xstrong,1,1,0.99988,1,crown,0.99988,moustache,4e-05,cloud,2e-05,0,0.35479
+air_test,cup.ndjson#0,cup,oe_xstrong,1,1,0.91938,1,cup,0.91938,ladder,0.05302,mug,0.02364,0,0.11536
+air_test,cup.ndjson#1,cup,oe_xstrong,1,1,0.82364,1,cup,0.82364,smiley face,0.07223,moustache,0.0262,0,0.18141
+air_test,cup.ndjson#2,cup,oe_xstrong,0,1,0.2582,2,ladder,0.69897,cup,0.2582,smiley face,0.02189,0,0.21669
+air_test,dog.ndjson#0,dog,oe_xstrong,0,0,0.01609,6,cloud,0.47007,moustache,0.29716,fish,0.08216,1,0.18848
+air_test,dog.ndjson#1,dog,oe_xstrong,0,1,0.23115,2,bird,0.25033,dog,0.23115,umbrella,0.22023,1,0.30006
+air_test,dog.ndjson#2,dog,oe_xstrong,1,1,0.94198,1,dog,0.94198,smiley face,0.02456,moon,0.01979,0,0.25922
+air_test,duck.ndjson#0,duck,oe_xstrong,0,1,0.0373,3,moustache,0.62497,bird,0.30769,duck,0.0373,1,0.13255
+air_test,duck.ndjson#1,duck,oe_xstrong,0,1,0.4037,2,bird,0.52072,duck,0.4037,pear,0.03486,0,0.17412
+air_test,duck.ndjson#2,duck,oe_xstrong,0,1,0.28302,2,bird,0.51084,duck,0.28302,moustache,0.09008,1,0.19603
+air_test,envelope.ndjson#0,envelope,oe_xstrong,1,1,0.98398,1,envelope,0.98398,fish,0.00553,cup,0.00543,0,0.18929
+air_test,envelope.ndjson#1,envelope,oe_xstrong,1,1,0.66724,1,envelope,0.66724,smiley face,0.1235,moustache,0.06158,0,0.24484
+air_test,envelope.ndjson#2,envelope,oe_xstrong,0,1,0.11947,3,moustache,0.56125,eye,0.1609,envelope,0.11947,1,0.26327
+air_test,eye.ndjson#0,eye,oe_xstrong,1,1,0.9831,1,eye,0.9831,smiley face,0.00711,moon,0.00289,0,0.14694
+air_test,eye.ndjson#1,eye,oe_xstrong,0,0,0.0519,4,bird,0.38035,moustache,0.29974,fish,0.2277,1,0.17523
+air_test,eye.ndjson#2,eye,oe_xstrong,0,0,0.01701,8,moon,0.41673,dog,0.22801,cat,0.12028,0,0.35019
+air_test,eyeglasses.ndjson#0,eyeglasses,oe_xstrong,1,1,0.46143,1,eyeglasses,0.46143,moustache,0.24176,key,0.23592,0,0.0997
+air_test,eyeglasses.ndjson#1,eyeglasses,oe_xstrong,0,0,0.01398,5,bird,0.58524,moustache,0.19261,cloud,0.17906,1,0.10234
+air_test,eyeglasses.ndjson#2,eyeglasses,oe_xstrong,0,1,0.09273,2,moustache,0.86447,eyeglasses,0.09273,cloud,0.02291,1,0.16816
+air_test,fish.ndjson#0,fish,oe_xstrong,1,1,0.56749,1,fish,0.56749,cloud,0.12251,mug,0.09358,0,0.18296
+air_test,fish.ndjson#1,fish,oe_xstrong,1,1,0.25728,1,fish,0.25728,bird,0.25068,moustache,0.18192,0,0.20904
+air_test,fish.ndjson#2,fish,oe_xstrong,0,1,0.4136,2,bird,0.51569,fish,0.4136,cloud,0.02909,1,0.18107
+air_test,hat.ndjson#0,hat,oe_xstrong,1,1,0.99989,1,hat,0.99989,moustache,6e-05,moon,2e-05,0,0.13745
+air_test,hat.ndjson#1,hat,oe_xstrong,0,1,0.05151,3,moustache,0.7055,bird,0.22927,hat,0.05151,1,0.12038
+air_test,hat.ndjson#2,hat,oe_xstrong,1,1,0.45855,1,hat,0.45855,moustache,0.41993,eye,0.04225,0,0.12814
+air_test,house.ndjson#0,house,oe_xstrong,1,1,0.9786,1,house,0.9786,bird,0.00404,cloud,0.00403,0,0.2538
+air_test,house.ndjson#1,house,oe_xstrong,0,0,0.00511,8,pear,0.77756,moon,0.09908,cup,0.03628,1,0.16992
+air_test,house.ndjson#2,house,oe_xstrong,0,1,0.03713,3,pear,0.80868,lightning,0.03923,house,0.03713,1,0.19245
+air_test,ice cream.ndjson#0,ice cream,oe_xstrong,0,0,0.00128,14,smiley face,0.89581,bird,0.04032,moustache,0.01869,1,0.16725
+air_test,ice cream.ndjson#1,ice cream,oe_xstrong,0,1,0.00858,2,smiley face,0.98086,ice cream,0.00858,moustache,0.00478,1,0.15673
+air_test,ice cream.ndjson#2,ice cream,oe_xstrong,0,0,0.00018,15,smiley face,0.63523,moustache,0.26241,cloud,0.08903,1,0.24355
+air_test,key.ndjson#0,key,oe_xstrong,0,1,0.24405,2,bird,0.28249,key,0.24405,moustache,0.23093,1,0.1089
+air_test,key.ndjson#1,key,oe_xstrong,1,1,0.61089,1,key,0.61089,bird,0.26895,moon,0.04455,0,0.15116
+air_test,key.ndjson#2,key,oe_xstrong,0,1,0.16951,2,pear,0.65084,key,0.16951,smiley face,0.06864,1,0.20064
+air_test,ladder.ndjson#0,ladder,oe_xstrong,1,1,0.97387,1,ladder,0.97387,cup,0.01314,lightning,0.00724,0,0.19654
+air_test,ladder.ndjson#1,ladder,oe_xstrong,0,0,0.0,18,lightning,0.91639,key,0.04011,dog,0.01584,1,0.34447
+air_test,ladder.ndjson#2,ladder,oe_xstrong,1,1,0.95694,1,ladder,0.95694,cup,0.02471,mug,0.00782,0,0.20247
+air_test,lightning.ndjson#0,lightning,oe_xstrong,1,1,1.0,1,lightning,1.0,key,0.0,tree,0.0,0,0.1703
+air_test,lightning.ndjson#1,lightning,oe_xstrong,1,1,1.0,1,lightning,1.0,tree,0.0,ice cream,0.0,0,0.14752
+air_test,lightning.ndjson#2,lightning,oe_xstrong,1,1,0.99997,1,lightning,0.99997,key,1e-05,moon,1e-05,0,0.13782
+air_test,moon.ndjson#0,moon,oe_xstrong,1,1,0.99077,1,moon,0.99077,pear,0.00719,apple,0.00113,0,0.25012
+air_test,moon.ndjson#1,moon,oe_xstrong,0,1,0.09398,2,ice cream,0.80634,moon,0.09398,pear,0.07344,1,0.24631
+air_test,moon.ndjson#2,moon,oe_xstrong,1,1,0.89116,1,moon,0.89116,pear,0.07885,eyeglasses,0.00915,0,0.24801
+air_test,moustache.ndjson#0,moustache,oe_xstrong,1,1,0.96446,1,moustache,0.96446,bird,0.01546,fish,0.01545,0,0.12665
+air_test,moustache.ndjson#1,moustache,oe_xstrong,1,1,0.99868,1,moustache,0.99868,key,0.00039,cloud,0.00038,0,0.13255
+air_test,moustache.ndjson#2,moustache,oe_xstrong,1,1,0.9985,1,moustache,0.9985,bird,0.00065,cloud,0.00032,0,0.08848
+air_test,mug.ndjson#0,mug,oe_xstrong,0,1,0.09304,3,cup,0.5345,lightning,0.25838,mug,0.09304,1,0.24299
+air_test,mug.ndjson#1,mug,oe_xstrong,0,1,0.11834,2,cup,0.87764,mug,0.11834,crown,0.00147,0,0.20197
+air_test,mug.ndjson#2,mug,oe_xstrong,0,0,0.00167,16,pear,0.51145,fish,0.17802,bird,0.09508,1,0.19789
+air_test,pear.ndjson#0,pear,oe_xstrong,1,1,0.88967,1,pear,0.88967,moon,0.04168,smiley face,0.01956,0,0.11219
+air_test,pear.ndjson#1,pear,oe_xstrong,1,1,0.99923,1,pear,0.99923,moon,0.00045,house,8e-05,0,0.13745
+air_test,pear.ndjson#2,pear,oe_xstrong,1,1,0.99442,1,pear,0.99442,smiley face,0.00273,moon,0.00198,0,0.10775
+air_test,smiley face.ndjson#0,smiley face,oe_xstrong,1,1,0.94314,1,smiley face,0.94314,moustache,0.02742,moon,0.02368,0,0.13239
+air_test,smiley face.ndjson#1,smiley face,oe_xstrong,1,1,0.96214,1,smiley face,0.96214,moon,0.01928,moustache,0.0163,0,0.32593
+air_test,smiley face.ndjson#2,smiley face,oe_xstrong,1,1,0.86615,1,smiley face,0.86615,pear,0.03658,cup,0.01912,0,0.16737
+air_test,snowman.ndjson#0,snowman,oe_xstrong,0,0,7e-05,12,lightning,0.95554,moon,0.03406,bird,0.00535,1,0.10321
+air_test,snowman.ndjson#1,snowman,oe_xstrong,0,0,4e-05,5,lightning,0.90149,key,0.08941,moon,0.00893,1,0.14909
+air_test,snowman.ndjson#2,snowman,oe_xstrong,0,0,0.00106,12,moon,0.35695,smiley face,0.32901,umbrella,0.21825,1,0.17154
+air_test,star.ndjson#0,star,oe_xstrong,0,1,0.12848,2,fish,0.63249,star,0.12848,cloud,0.11244,1,0.20699
+air_test,star.ndjson#1,star,oe_xstrong,0,0,0.08917,4,fish,0.35076,moustache,0.25647,smiley face,0.13967,1,0.22581
+air_test,star.ndjson#2,star,oe_xstrong,0,0,0.00116,4,cloud,0.96438,bird,0.02702,duck,0.0036,1,0.21706
+air_test,sun.ndjson#0,sun,oe_xstrong,0,1,0.09067,3,smiley face,0.46917,cloud,0.25586,sun,0.09067,1,0.3508
+air_test,sun.ndjson#1,sun,oe_xstrong,0,1,0.03834,2,cloud,0.96145,sun,0.03834,lightning,0.00011,1,0.33436
+air_test,sun.ndjson#2,sun,oe_xstrong,0,0,0.00202,9,smiley face,0.39958,cloud,0.20047,pear,0.18187,1,0.33533
+air_test,tree.ndjson#0,tree,oe_xstrong,1,1,0.4385,1,tree,0.4385,bird,0.35398,lightning,0.11991,0,0.18445
+air_test,tree.ndjson#1,tree,oe_xstrong,0,0,0.01365,9,key,0.62187,ladder,0.14793,moon,0.0397,1,0.13831
+air_test,tree.ndjson#2,tree,oe_xstrong,1,1,0.99708,1,tree,0.99708,umbrella,0.00114,lightning,0.00041,0,0.20818
+air_test,umbrella.ndjson#0,umbrella,oe_xstrong,1,1,0.98012,1,umbrella,0.98012,bird,0.0097,eye,0.00512,0,0.14639
+air_test,umbrella.ndjson#1,umbrella,oe_xstrong,1,1,0.99783,1,umbrella,0.99783,hat,0.00091,eye,0.00048,0,0.17749
+air_test,umbrella.ndjson#2,umbrella,oe_xstrong,1,1,0.95215,1,umbrella,0.95215,bird,0.0368,lightning,0.0062,0,0.21907
+air_test,van.ndjson#0,van,oe_xstrong,1,1,0.98749,1,van,0.98749,cloud,0.00594,moon,0.00323,0,0.13244
+air_test,van.ndjson#1,van,oe_xstrong,0,0,0.00506,8,umbrella,0.58622,moon,0.29362,lightning,0.05788,1,0.17685
+air_test,van.ndjson#2,van,oe_xstrong,0,1,0.36814,2,umbrella,0.54172,van,0.36814,cloud,0.03152,1,0.27378
+air_test,apple.ndjson#0,apple,ma3,1,1,0.99404,1,apple,0.99404,pear,0.00586,snowman,6e-05,0,0.03291
+air_test,apple.ndjson#1,apple,ma3,1,1,0.92929,1,apple,0.92929,pear,0.07003,snowman,0.00026,0,0.01544
+air_test,apple.ndjson#2,apple,ma3,1,1,0.99503,1,apple,0.99503,pear,0.00449,moustache,0.00031,0,0.01994
+air_test,bird.ndjson#0,bird,ma3,1,1,0.87769,1,bird,0.87769,duck,0.10881,dog,0.00957,0,0.02632
+air_test,bird.ndjson#1,bird,ma3,1,1,0.7697,1,bird,0.7697,tree,0.19562,duck,0.01956,0,0.02004
+air_test,bird.ndjson#2,bird,ma3,1,1,0.98073,1,bird,0.98073,duck,0.01908,tree,0.00018,0,0.02705
+air_test,car.ndjson#0,car,ma3,1,1,0.99959,1,car,0.99959,van,0.00041,dog,0.0,0,0.01389
+air_test,car.ndjson#1,car,ma3,0,0,0.08844,5,eyeglasses,0.24897,ice cream,0.22286,cup,0.18098,1,0.02214
+air_test,car.ndjson#2,car,ma3,1,1,0.77584,1,car,0.77584,van,0.21488,dog,0.00536,0,0.02192
+air_test,cat.ndjson#0,cat,ma3,1,1,0.90464,1,cat,0.90464,dog,0.09481,duck,0.00037,0,0.05115
+air_test,cat.ndjson#1,cat,ma3,1,1,0.99643,1,cat,0.99643,dog,0.00349,fish,3e-05,0,0.03137
+air_test,cat.ndjson#2,cat,ma3,1,1,0.99982,1,cat,0.99982,sun,0.00012,bird,4e-05,0,0.02363
+air_test,cloud.ndjson#0,cloud,ma3,1,1,0.99917,1,cloud,0.99917,car,0.00074,van,7e-05,0,0.01058
+air_test,cloud.ndjson#1,cloud,ma3,1,1,0.99971,1,cloud,0.99971,key,0.0001,bird,8e-05,0,0.01079
+air_test,cloud.ndjson#2,cloud,ma3,1,1,0.99855,1,cloud,0.99855,key,0.00043,moustache,0.00029,0,0.0204
+air_test,crown.ndjson#0,crown,ma3,1,1,0.99999,1,crown,0.99999,key,1e-05,envelope,0.0,0,0.01652
+air_test,crown.ndjson#1,crown,ma3,1,1,0.99912,1,crown,0.99912,key,0.00064,fish,0.00015,0,0.01706
+air_test,crown.ndjson#2,crown,ma3,1,1,1.0,1,crown,1.0,house,0.0,dog,0.0,0,0.02809
+air_test,cup.ndjson#0,cup,ma3,1,1,0.86821,1,cup,0.86821,mug,0.10922,ladder,0.01798,0,0.01718
+air_test,cup.ndjson#1,cup,ma3,1,1,0.97568,1,cup,0.97568,mug,0.02312,cat,0.00055,0,0.02786
+air_test,cup.ndjson#2,cup,ma3,0,1,0.29345,3,ladder,0.36235,cat,0.32975,cup,0.29345,0,0.03229
+air_test,dog.ndjson#0,dog,ma3,1,1,0.99461,1,dog,0.99461,cat,0.00306,key,0.00142,0,0.01392
+air_test,dog.ndjson#1,dog,ma3,1,1,0.99957,1,dog,0.99957,moon,0.00016,cat,7e-05,0,0.02696
+air_test,dog.ndjson#2,dog,ma3,1,1,1.0,1,dog,1.0,cat,0.0,moon,0.0,0,0.04935
+air_test,duck.ndjson#0,duck,ma3,0,1,0.173,2,bird,0.78477,duck,0.173,moustache,0.02746,0,0.01292
+air_test,duck.ndjson#1,duck,ma3,0,1,0.18222,2,bird,0.81755,duck,0.18222,cloud,9e-05,0,0.01706
+air_test,duck.ndjson#2,duck,ma3,1,1,0.90855,1,duck,0.90855,bird,0.08461,moustache,0.0047,0,0.01665
+air_test,envelope.ndjson#0,envelope,ma3,1,1,1.0,1,envelope,1.0,crown,0.0,fish,0.0,0,0.02596
+air_test,envelope.ndjson#1,envelope,ma3,1,1,1.0,1,envelope,1.0,cup,0.0,crown,0.0,0,0.03602
+air_test,envelope.ndjson#2,envelope,ma3,1,1,0.99998,1,envelope,0.99998,cup,1e-05,mug,0.0,0,0.03901
+air_test,eye.ndjson#0,eye,ma3,1,1,0.99992,1,eye,0.99992,moon,4e-05,dog,2e-05,0,0.02661
+air_test,eye.ndjson#1,eye,ma3,1,1,0.99995,1,eye,0.99995,fish,5e-05,smiley face,0.0,0,0.01683
+air_test,eye.ndjson#2,eye,ma3,0,1,0.16423,2,moon,0.75698,eye,0.16423,smiley face,0.07683,0,0.03181
+air_test,eyeglasses.ndjson#0,eyeglasses,ma3,1,1,0.99887,1,eyeglasses,0.99887,key,0.00058,eye,0.00012,0,0.01017
+air_test,eyeglasses.ndjson#1,eyeglasses,ma3,1,1,0.97903,1,eyeglasses,0.97903,key,0.01968,cup,0.00044,0,0.00895
+air_test,eyeglasses.ndjson#2,eyeglasses,ma3,1,1,0.97142,1,eyeglasses,0.97142,cup,0.01996,key,0.00471,0,0.01988
+air_test,fish.ndjson#0,fish,ma3,1,1,0.99899,1,fish,0.99899,moustache,0.0006,hat,0.00017,0,0.01069
+air_test,fish.ndjson#1,fish,ma3,1,1,0.99997,1,fish,0.99997,bird,1e-05,key,1e-05,0,0.02159
+air_test,fish.ndjson#2,fish,ma3,1,1,0.99822,1,fish,0.99822,key,0.00147,moustache,0.00018,0,0.02243
+air_test,hat.ndjson#0,hat,ma3,1,1,0.99995,1,hat,0.99995,mug,3e-05,cup,1e-05,0,0.02132
+air_test,hat.ndjson#1,hat,ma3,1,1,0.99994,1,hat,0.99994,cloud,2e-05,moon,2e-05,0,0.0115
+air_test,hat.ndjson#2,hat,ma3,1,1,0.9929,1,hat,0.9929,moustache,0.00294,house,0.0013,0,0.00962
+air_test,house.ndjson#0,house,ma3,1,1,1.0,1,house,1.0,dog,0.0,cat,0.0,0,0.02945
+air_test,house.ndjson#1,house,ma3,1,1,0.99715,1,house,0.99715,hat,0.00217,ladder,0.00025,0,0.01885
+air_test,house.ndjson#2,house,ma3,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.02543
+air_test,ice cream.ndjson#0,ice cream,ma3,1,1,0.99997,1,ice cream,0.99997,snowman,2e-05,bird,1e-05,0,0.01291
+air_test,ice cream.ndjson#1,ice cream,ma3,1,1,1.0,1,ice cream,1.0,bird,0.0,snowman,0.0,0,0.01799
+air_test,ice cream.ndjson#2,ice cream,ma3,1,1,1.0,1,ice cream,1.0,cup,0.0,snowman,0.0,0,0.02375
+air_test,key.ndjson#0,key,ma3,1,1,0.59956,1,key,0.59956,dog,0.33379,van,0.04876,0,0.01849
+air_test,key.ndjson#1,key,ma3,1,1,0.94678,1,key,0.94678,dog,0.04552,duck,0.00524,0,0.0574
+air_test,key.ndjson#2,key,ma3,1,1,0.93711,1,key,0.93711,moon,0.0182,dog,0.01763,0,0.01715
+air_test,ladder.ndjson#0,ladder,ma3,1,1,1.0,1,ladder,1.0,cup,0.0,ice cream,0.0,0,0.03238
+air_test,ladder.ndjson#1,ladder,ma3,1,1,0.97748,1,ladder,0.97748,dog,0.01698,cat,0.00261,0,0.26614
+air_test,ladder.ndjson#2,ladder,ma3,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.01532
+air_test,lightning.ndjson#0,lightning,ma3,1,1,1.0,1,lightning,1.0,tree,0.0,ice cream,0.0,0,0.01171
+air_test,lightning.ndjson#1,lightning,ma3,1,1,0.99959,1,lightning,0.99959,star,0.00038,bird,1e-05,0,0.01431
+air_test,lightning.ndjson#2,lightning,ma3,1,1,0.99995,1,lightning,0.99995,bird,3e-05,star,1e-05,0,0.01673
+air_test,moon.ndjson#0,moon,ma3,1,1,0.99995,1,moon,0.99995,apple,1e-05,bird,1e-05,0,0.01916
+air_test,moon.ndjson#1,moon,ma3,1,1,0.97626,1,moon,0.97626,pear,0.01183,key,0.0064,0,0.01907
+air_test,moon.ndjson#2,moon,ma3,1,1,0.9238,1,moon,0.9238,lightning,0.04329,bird,0.01726,0,0.03003
+air_test,moustache.ndjson#0,moustache,ma3,1,1,0.99999,1,moustache,0.99999,bird,0.0,fish,0.0,0,0.00937
+air_test,moustache.ndjson#1,moustache,ma3,1,1,0.9998,1,moustache,0.9998,key,0.0001,eyeglasses,7e-05,0,0.01609
+air_test,moustache.ndjson#2,moustache,ma3,1,1,0.99983,1,moustache,0.99983,bird,0.00015,duck,2e-05,0,0.00731
+air_test,mug.ndjson#0,mug,ma3,1,1,0.76898,1,mug,0.76898,cup,0.22978,fish,0.0012,0,0.03647
+air_test,mug.ndjson#1,mug,ma3,1,1,0.39347,1,mug,0.39347,cup,0.34839,envelope,0.24198,1,0.01889
+air_test,mug.ndjson#2,mug,ma3,0,0,0.00934,8,eyeglasses,0.31189,cup,0.19882,fish,0.18048,1,0.02126
+air_test,pear.ndjson#0,pear,ma3,1,1,0.9953,1,pear,0.9953,key,0.00393,moon,0.00051,0,0.01393
+air_test,pear.ndjson#1,pear,ma3,1,1,0.99989,1,pear,0.99989,apple,8e-05,snowman,1e-05,0,0.0125
+air_test,pear.ndjson#2,pear,ma3,1,1,0.99747,1,pear,0.99747,moon,0.002,key,0.00038,0,0.01988
+air_test,smiley face.ndjson#0,smiley face,ma3,1,1,0.99344,1,smiley face,0.99344,moon,0.0033,moustache,0.00287,0,0.0439
+air_test,smiley face.ndjson#1,smiley face,ma3,1,1,0.99832,1,smiley face,0.99832,moon,0.00153,moustache,7e-05,0,0.04236
+air_test,smiley face.ndjson#2,smiley face,ma3,1,1,0.96404,1,smiley face,0.96404,crown,0.00867,moustache,0.00782,0,0.03205
+air_test,snowman.ndjson#0,snowman,ma3,1,1,0.78939,1,snowman,0.78939,key,0.18929,ice cream,0.01322,0,0.00801
+air_test,snowman.ndjson#1,snowman,ma3,1,1,0.99999,1,snowman,0.99999,key,1e-05,cat,0.0,0,0.01489
+air_test,snowman.ndjson#2,snowman,ma3,1,1,0.9992,1,snowman,0.9992,cat,0.00024,sun,0.00024,0,0.02138
+air_test,star.ndjson#0,star,ma3,1,1,0.99934,1,star,0.99934,fish,0.00066,sun,0.0,0,0.02229
+air_test,star.ndjson#1,star,ma3,1,1,0.99635,1,star,0.99635,bird,0.00325,fish,0.00023,0,0.03283
+air_test,star.ndjson#2,star,ma3,1,1,0.99985,1,star,0.99985,bird,0.00011,crown,3e-05,0,0.01824
+air_test,sun.ndjson#0,sun,ma3,1,1,0.9994,1,sun,0.9994,cat,0.0006,star,0.0,0,0.04108
+air_test,sun.ndjson#1,sun,ma3,1,1,1.0,1,sun,1.0,star,0.0,cat,0.0,0,0.01567
+air_test,sun.ndjson#2,sun,ma3,1,1,0.99935,1,sun,0.99935,dog,0.00056,cat,4e-05,0,0.05283
+air_test,tree.ndjson#0,tree,ma3,1,1,0.99953,1,tree,0.99953,bird,0.00034,umbrella,8e-05,0,0.03573
+air_test,tree.ndjson#1,tree,ma3,0,1,0.2707,2,lightning,0.52514,tree,0.2707,umbrella,0.12319,1,0.03914
+air_test,tree.ndjson#2,tree,ma3,1,1,0.99999,1,tree,0.99999,umbrella,1e-05,ice cream,1e-05,0,0.0214
+air_test,umbrella.ndjson#0,umbrella,ma3,1,1,0.9999,1,umbrella,0.9999,bird,7e-05,house,1e-05,0,0.01247
+air_test,umbrella.ndjson#1,umbrella,ma3,1,1,0.99999,1,umbrella,0.99999,bird,0.0,eye,0.0,0,0.01587
+air_test,umbrella.ndjson#2,umbrella,ma3,1,1,0.99965,1,umbrella,0.99965,bird,0.00031,dog,2e-05,0,0.03255
+air_test,van.ndjson#0,van,ma3,1,1,0.98677,1,van,0.98677,car,0.01323,cloud,0.0,0,0.01974
+air_test,van.ndjson#1,van,ma3,1,1,0.93951,1,van,0.93951,car,0.06049,dog,0.0,0,0.01467
+air_test,van.ndjson#2,van,ma3,1,1,0.82497,1,van,0.82497,car,0.17452,eyeglasses,0.00029,0,0.02496
+air_test,apple.ndjson#0,apple,ma5,1,1,0.99597,1,apple,0.99597,pear,0.00398,snowman,2e-05,0,0.04786
+air_test,apple.ndjson#1,apple,ma5,1,1,0.95467,1,apple,0.95467,pear,0.04501,snowman,0.00018,0,0.02279
+air_test,apple.ndjson#2,apple,ma5,1,1,0.97617,1,apple,0.97617,pear,0.02252,moustache,0.00079,0,0.03648
+air_test,bird.ndjson#0,bird,ma5,1,1,0.89999,1,bird,0.89999,duck,0.09401,dog,0.0055,0,0.0337
+air_test,bird.ndjson#1,bird,ma5,1,1,0.80026,1,bird,0.80026,tree,0.14722,lightning,0.03553,0,0.02638
+air_test,bird.ndjson#2,bird,ma5,1,1,0.98336,1,bird,0.98336,duck,0.01623,tree,0.0004,0,0.04331
+air_test,car.ndjson#0,car,ma5,1,1,0.99957,1,car,0.99957,van,0.00043,dog,0.0,0,0.01814
+air_test,car.ndjson#1,car,ma5,0,1,0.1134,3,eyeglasses,0.34452,ice cream,0.1878,car,0.1134,1,0.03439
+air_test,car.ndjson#2,car,ma5,1,1,0.60164,1,car,0.60164,van,0.39559,dog,0.00172,0,0.03798
+air_test,cat.ndjson#0,cat,ma5,1,1,0.97268,1,cat,0.97268,dog,0.02698,duck,0.00014,0,0.07773
+air_test,cat.ndjson#1,cat,ma5,1,1,0.98776,1,cat,0.98776,dog,0.01214,bird,4e-05,0,0.06998
+air_test,cat.ndjson#2,cat,ma5,1,1,0.99965,1,cat,0.99965,sun,0.0002,bird,0.00012,0,0.03681
+air_test,cloud.ndjson#0,cloud,ma5,1,1,0.99759,1,cloud,0.99759,car,0.00186,van,0.00038,0,0.01634
+air_test,cloud.ndjson#1,cloud,ma5,1,1,0.99798,1,cloud,0.99798,moustache,0.00069,bird,0.00055,0,0.02319
+air_test,cloud.ndjson#2,cloud,ma5,1,1,0.95876,1,cloud,0.95876,fish,0.01485,van,0.01001,0,0.03179
+air_test,crown.ndjson#0,crown,ma5,1,1,0.99999,1,crown,0.99999,key,1e-05,fish,0.0,0,0.03152
+air_test,crown.ndjson#1,crown,ma5,1,1,0.96916,1,crown,0.96916,key,0.02536,cloud,0.00458,0,0.03093
+air_test,crown.ndjson#2,crown,ma5,1,1,1.0,1,crown,1.0,house,0.0,dog,0.0,0,0.038
+air_test,cup.ndjson#0,cup,ma5,1,1,0.8172,1,cup,0.8172,ladder,0.11325,mug,0.0679,0,0.02788
+air_test,cup.ndjson#1,cup,ma5,1,1,0.98156,1,cup,0.98156,mug,0.01794,house,0.00011,0,0.0477
+air_test,cup.ndjson#2,cup,ma5,0,1,0.17436,2,ladder,0.81261,cup,0.17436,cat,0.01228,0,0.05668
+air_test,dog.ndjson#0,dog,ma5,1,1,0.99521,1,dog,0.99521,cat,0.00326,key,0.00075,0,0.01896
+air_test,dog.ndjson#1,dog,ma5,1,1,0.99893,1,dog,0.99893,moon,0.00033,moustache,0.00019,0,0.04772
+air_test,dog.ndjson#2,dog,ma5,1,1,1.0,1,dog,1.0,cat,0.0,moon,0.0,0,0.05797
+air_test,duck.ndjson#0,duck,ma5,0,1,0.12839,2,bird,0.82336,duck,0.12839,moustache,0.02768,0,0.01435
+air_test,duck.ndjson#1,duck,ma5,0,1,0.24724,2,bird,0.75251,duck,0.24724,dog,7e-05,0,0.02643
+air_test,duck.ndjson#2,duck,ma5,1,1,0.89474,1,duck,0.89474,bird,0.1015,moustache,0.00245,0,0.02091
+air_test,envelope.ndjson#0,envelope,ma5,1,1,1.0,1,envelope,1.0,crown,0.0,house,0.0,0,0.02712
+air_test,envelope.ndjson#1,envelope,ma5,1,1,1.0,1,envelope,1.0,cup,0.0,crown,0.0,0,0.04157
+air_test,envelope.ndjson#2,envelope,ma5,1,1,0.99997,1,envelope,0.99997,cup,3e-05,mug,0.0,0,0.06061
+air_test,eye.ndjson#0,eye,ma5,1,1,0.99992,1,eye,0.99992,moon,5e-05,dog,1e-05,0,0.03614
+air_test,eye.ndjson#1,eye,ma5,1,1,0.99997,1,eye,0.99997,fish,3e-05,moon,0.0,0,0.03183
+air_test,eye.ndjson#2,eye,ma5,0,1,0.08937,2,moon,0.88053,eye,0.08937,smiley face,0.02951,0,0.06827
+air_test,eyeglasses.ndjson#0,eyeglasses,ma5,1,1,0.99733,1,eyeglasses,0.99733,key,0.00131,moustache,0.00058,0,0.01606
+air_test,eyeglasses.ndjson#1,eyeglasses,ma5,1,1,0.98018,1,eyeglasses,0.98018,key,0.01899,cup,0.00023,0,0.0155
+air_test,eyeglasses.ndjson#2,eyeglasses,ma5,1,1,0.99239,1,eyeglasses,0.99239,cup,0.00524,key,0.00071,0,0.04207
+air_test,fish.ndjson#0,fish,ma5,1,1,0.99916,1,fish,0.99916,moustache,0.0005,hat,0.00012,0,0.02211
+air_test,fish.ndjson#1,fish,ma5,1,1,0.99995,1,fish,0.99995,key,1e-05,bird,1e-05,0,0.04019
+air_test,fish.ndjson#2,fish,ma5,1,1,0.99843,1,fish,0.99843,key,0.00116,moustache,0.00027,0,0.03588
+air_test,hat.ndjson#0,hat,ma5,1,1,0.99998,1,hat,0.99998,mug,1e-05,cup,0.0,0,0.03315
+air_test,hat.ndjson#1,hat,ma5,1,1,0.99988,1,hat,0.99988,moon,4e-05,cloud,2e-05,0,0.0136
+air_test,hat.ndjson#2,hat,ma5,1,1,0.98661,1,hat,0.98661,moustache,0.00775,house,0.00151,0,0.01389
+air_test,house.ndjson#0,house,ma5,1,1,0.99999,1,house,0.99999,dog,1e-05,cat,0.0,0,0.05399
+air_test,house.ndjson#1,house,ma5,1,1,0.9964,1,house,0.9964,hat,0.00295,ice cream,0.00019,0,0.02809
+air_test,house.ndjson#2,house,ma5,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.02913
+air_test,ice cream.ndjson#0,ice cream,ma5,1,1,0.99993,1,ice cream,0.99993,snowman,2e-05,bird,1e-05,0,0.027
+air_test,ice cream.ndjson#1,ice cream,ma5,1,1,1.0,1,ice cream,1.0,bird,0.0,cup,0.0,0,0.04334
+air_test,ice cream.ndjson#2,ice cream,ma5,1,1,1.0,1,ice cream,1.0,bird,0.0,cup,0.0,0,0.05338
+air_test,key.ndjson#0,key,ma5,1,1,0.74882,1,key,0.74882,dog,0.22382,van,0.01487,0,0.03013
+air_test,key.ndjson#1,key,ma5,1,1,0.96052,1,key,0.96052,dog,0.02633,duck,0.01079,0,0.05495
+air_test,key.ndjson#2,key,ma5,1,1,0.94918,1,key,0.94918,moon,0.02179,lightning,0.01198,0,0.02715
+air_test,ladder.ndjson#0,ladder,ma5,1,1,1.0,1,ladder,1.0,cup,0.0,ice cream,0.0,0,0.03734
+air_test,ladder.ndjson#1,ladder,ma5,1,1,0.98778,1,ladder,0.98778,dog,0.00791,cup,0.0025,0,0.28307
+air_test,ladder.ndjson#2,ladder,ma5,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.02344
+air_test,lightning.ndjson#0,lightning,ma5,1,1,1.0,1,lightning,1.0,ice cream,0.0,tree,0.0,0,0.01632
+air_test,lightning.ndjson#1,lightning,ma5,1,1,0.99968,1,lightning,0.99968,star,0.0003,bird,1e-05,0,0.02947
+air_test,lightning.ndjson#2,lightning,ma5,1,1,0.99998,1,lightning,0.99998,bird,1e-05,star,0.0,0,0.02527
+air_test,moon.ndjson#0,moon,ma5,1,1,0.99997,1,moon,0.99997,eye,1e-05,apple,1e-05,0,0.03059
+air_test,moon.ndjson#1,moon,ma5,1,1,0.9907,1,moon,0.9907,pear,0.00332,lightning,0.00181,0,0.04089
+air_test,moon.ndjson#2,moon,ma5,1,1,0.90954,1,moon,0.90954,lightning,0.05642,bird,0.01856,0,0.04229
+air_test,moustache.ndjson#0,moustache,ma5,1,1,1.0,1,moustache,1.0,fish,0.0,bird,0.0,0,0.01246
+air_test,moustache.ndjson#1,moustache,ma5,1,1,0.99986,1,moustache,0.99986,key,4e-05,fish,4e-05,0,0.02618
+air_test,moustache.ndjson#2,moustache,ma5,1,1,0.99987,1,moustache,0.99987,bird,0.00011,duck,1e-05,0,0.01198
+air_test,mug.ndjson#0,mug,ma5,1,1,0.6072,1,mug,0.6072,cup,0.39218,fish,0.00054,0,0.05129
+air_test,mug.ndjson#1,mug,ma5,1,1,0.56115,1,mug,0.56115,cup,0.32571,envelope,0.105,1,0.03398
+air_test,mug.ndjson#2,mug,ma5,0,0,0.02431,6,cup,0.43112,fish,0.16824,pear,0.1564,1,0.03511
+air_test,pear.ndjson#0,pear,ma5,1,1,0.99712,1,pear,0.99712,key,0.00235,moon,0.00022,0,0.02282
+air_test,pear.ndjson#1,pear,ma5,1,1,0.99989,1,pear,0.99989,apple,8e-05,snowman,1e-05,0,0.02617
+air_test,pear.ndjson#2,pear,ma5,1,1,0.99653,1,pear,0.99653,moon,0.00263,key,0.00062,0,0.03336
+air_test,smiley face.ndjson#0,smiley face,ma5,1,1,0.99639,1,smiley face,0.99639,moustache,0.00185,moon,0.00149,0,0.08315
+air_test,smiley face.ndjson#1,smiley face,ma5,1,1,0.99931,1,smiley face,0.99931,moon,0.00063,moustache,3e-05,0,0.07371
+air_test,smiley face.ndjson#2,smiley face,ma5,1,1,0.97256,1,smiley face,0.97256,moustache,0.00706,eye,0.00569,0,0.03745
+air_test,snowman.ndjson#0,snowman,ma5,1,1,0.72358,1,snowman,0.72358,key,0.24406,ice cream,0.0181,0,0.01594
+air_test,snowman.ndjson#1,snowman,ma5,1,1,0.99998,1,snowman,0.99998,key,1e-05,pear,0.0,0,0.02195
+air_test,snowman.ndjson#2,snowman,ma5,1,1,0.9986,1,snowman,0.9986,sun,0.00055,cat,0.0004,0,0.03399
+air_test,star.ndjson#0,star,ma5,1,1,0.99852,1,star,0.99852,fish,0.00147,bird,0.0,0,0.04257
+air_test,star.ndjson#1,star,ma5,1,1,0.99504,1,star,0.99504,bird,0.00403,fish,0.00075,0,0.04798
+air_test,star.ndjson#2,star,ma5,1,1,0.99985,1,star,0.99985,bird,8e-05,crown,5e-05,0,0.03202
+air_test,sun.ndjson#0,sun,ma5,1,1,0.99989,1,sun,0.99989,cat,0.00011,bird,0.0,0,0.0781
+air_test,sun.ndjson#1,sun,ma5,1,1,1.0,1,sun,1.0,star,0.0,cat,0.0,0,0.03625
+air_test,sun.ndjson#2,sun,ma5,1,1,0.99975,1,sun,0.99975,dog,0.00013,bird,0.0001,0,0.12173
+air_test,tree.ndjson#0,tree,ma5,1,1,0.99855,1,tree,0.99855,bird,0.00106,cup,0.00015,0,0.06791
+air_test,tree.ndjson#1,tree,ma5,0,1,0.24398,2,umbrella,0.54682,tree,0.24398,key,0.0977,1,0.07027
+air_test,tree.ndjson#2,tree,ma5,1,1,0.99993,1,tree,0.99993,ice cream,3e-05,umbrella,3e-05,0,0.04777
+air_test,umbrella.ndjson#0,umbrella,ma5,1,1,0.99996,1,umbrella,0.99996,bird,2e-05,dog,1e-05,0,0.01818
+air_test,umbrella.ndjson#1,umbrella,ma5,1,1,1.0,1,umbrella,1.0,eye,0.0,bird,0.0,0,0.02673
+air_test,umbrella.ndjson#2,umbrella,ma5,1,1,0.99883,1,umbrella,0.99883,bird,0.00109,house,3e-05,0,0.0416
+air_test,van.ndjson#0,van,ma5,1,1,0.98664,1,van,0.98664,car,0.01336,dog,0.0,0,0.01941
+air_test,van.ndjson#1,van,ma5,1,1,0.96663,1,van,0.96663,car,0.03337,dog,0.0,0,0.0258
+air_test,van.ndjson#2,van,ma5,1,1,0.81159,1,van,0.81159,car,0.1883,eyeglasses,7e-05,0,0.04784
+air_test,apple.ndjson#0,apple,ma9,1,1,0.98923,1,apple,0.98923,pear,0.01076,snowman,1e-05,0,0.06336
+air_test,apple.ndjson#1,apple,ma9,1,1,0.72057,1,apple,0.72057,pear,0.27828,snowman,0.00067,0,0.05487
+air_test,apple.ndjson#2,apple,ma9,1,1,0.89003,1,apple,0.89003,pear,0.10965,moustache,0.0001,0,0.09711
+air_test,bird.ndjson#0,bird,ma9,1,1,0.89571,1,bird,0.89571,duck,0.08115,dog,0.02276,0,0.07715
+air_test,bird.ndjson#1,bird,ma9,1,1,0.86838,1,bird,0.86838,tree,0.09585,lightning,0.0201,0,0.05336
+air_test,bird.ndjson#2,bird,ma9,1,1,0.97735,1,bird,0.97735,duck,0.02231,tree,0.00033,0,0.10127
+air_test,car.ndjson#0,car,ma9,1,1,0.99817,1,car,0.99817,van,0.00183,dog,0.0,0,0.04519
+air_test,car.ndjson#1,car,ma9,0,0,0.05421,4,ice cream,0.55509,key,0.1244,van,0.06727,1,0.06013
+air_test,car.ndjson#2,car,ma9,0,1,0.29397,2,van,0.7054,car,0.29397,dog,0.00039,1,0.0911
+air_test,cat.ndjson#0,cat,ma9,1,1,0.75233,1,cat,0.75233,dog,0.18082,bird,0.02615,0,0.14291
+air_test,cat.ndjson#1,cat,ma9,1,1,0.96974,1,cat,0.96974,dog,0.03018,bird,4e-05,0,0.19593
+air_test,cat.ndjson#2,cat,ma9,1,1,0.99799,1,cat,0.99799,bird,0.00112,sun,0.00051,0,0.08999
+air_test,cloud.ndjson#0,cloud,ma9,1,1,0.92937,1,cloud,0.92937,car,0.02959,van,0.02114,0,0.03252
+air_test,cloud.ndjson#1,cloud,ma9,1,1,0.3239,1,cloud,0.3239,hat,0.28692,eye,0.27906,0,0.04207
+air_test,cloud.ndjson#2,cloud,ma9,1,1,0.87869,1,cloud,0.87869,fish,0.06919,hat,0.01729,0,0.04046
+air_test,crown.ndjson#0,crown,ma9,1,1,0.99985,1,crown,0.99985,key,0.00014,fish,2e-05,0,0.07036
+air_test,crown.ndjson#1,crown,ma9,0,1,0.10805,2,cloud,0.76957,crown,0.10805,key,0.08377,1,0.07147
+air_test,crown.ndjson#2,crown,ma9,1,1,1.0,1,crown,1.0,moon,0.0,dog,0.0,0,0.06735
+air_test,cup.ndjson#0,cup,ma9,1,1,0.87575,1,cup,0.87575,ladder,0.07807,mug,0.04351,0,0.04612
+air_test,cup.ndjson#1,cup,ma9,1,1,0.98425,1,cup,0.98425,mug,0.01508,ladder,0.0004,0,0.06939
+air_test,cup.ndjson#2,cup,ma9,0,1,0.21473,2,ladder,0.78351,cup,0.21473,cat,0.0012,0,0.09778
+air_test,dog.ndjson#0,dog,ma9,1,1,0.99368,1,dog,0.99368,cat,0.00293,key,0.00154,0,0.03993
+air_test,dog.ndjson#1,dog,ma9,1,1,0.99224,1,dog,0.99224,fish,0.00216,moustache,0.00213,0,0.09264
+air_test,dog.ndjson#2,dog,ma9,1,1,0.99999,1,dog,0.99999,cat,1e-05,moon,0.0,0,0.08656
+air_test,duck.ndjson#0,duck,ma9,0,1,0.14893,2,bird,0.62037,duck,0.14893,hat,0.13401,0,0.0278
+air_test,duck.ndjson#1,duck,ma9,0,1,0.29645,2,bird,0.70329,duck,0.29645,dog,9e-05,0,0.03553
+air_test,duck.ndjson#2,duck,ma9,1,1,0.85405,1,duck,0.85405,bird,0.13348,moustache,0.01171,0,0.04646
+air_test,envelope.ndjson#0,envelope,ma9,1,1,1.0,1,envelope,1.0,cup,0.0,mug,0.0,0,0.05609
+air_test,envelope.ndjson#1,envelope,ma9,1,1,1.0,1,envelope,1.0,cup,0.0,mug,0.0,0,0.06024
+air_test,envelope.ndjson#2,envelope,ma9,1,1,0.9942,1,envelope,0.9942,cup,0.0057,mug,7e-05,0,0.13146
+air_test,eye.ndjson#0,eye,ma9,1,1,0.99991,1,eye,0.99991,moon,6e-05,smiley face,1e-05,0,0.04951
+air_test,eye.ndjson#1,eye,ma9,1,1,0.99978,1,eye,0.99978,fish,0.00021,bird,0.0,0,0.07188
+air_test,eye.ndjson#2,eye,ma9,0,1,0.01434,3,moon,0.93893,smiley face,0.0466,eye,0.01434,0,0.13895
+air_test,eyeglasses.ndjson#0,eyeglasses,ma9,1,1,0.86171,1,eyeglasses,0.86171,key,0.13165,dog,0.00166,0,0.03646
+air_test,eyeglasses.ndjson#1,eyeglasses,ma9,1,1,0.97832,1,eyeglasses,0.97832,key,0.02103,cup,0.00024,0,0.03154
+air_test,eyeglasses.ndjson#2,eyeglasses,ma9,1,1,0.98957,1,eyeglasses,0.98957,cup,0.0049,key,0.00296,0,0.08881
+air_test,fish.ndjson#0,fish,ma9,1,1,0.99583,1,fish,0.99583,moustache,0.00222,hat,0.00043,0,0.04706
+air_test,fish.ndjson#1,fish,ma9,1,1,0.99987,1,fish,0.99987,moustache,4e-05,crown,2e-05,0,0.07735
+air_test,fish.ndjson#2,fish,ma9,1,1,0.99951,1,fish,0.99951,moustache,0.00022,key,0.00017,0,0.06754
+air_test,hat.ndjson#0,hat,ma9,1,1,0.99999,1,hat,0.99999,car,0.0,snowman,0.0,0,0.10904
+air_test,hat.ndjson#1,hat,ma9,1,1,0.99992,1,hat,0.99992,cloud,1e-05,house,1e-05,0,0.02551
+air_test,hat.ndjson#2,hat,ma9,1,1,0.99078,1,hat,0.99078,moustache,0.00404,house,0.0019,0,0.03122
+air_test,house.ndjson#0,house,ma9,1,1,0.99997,1,house,0.99997,dog,2e-05,pear,1e-05,0,0.11479
+air_test,house.ndjson#1,house,ma9,1,1,0.98189,1,house,0.98189,hat,0.01669,ice cream,0.00035,0,0.04758
+air_test,house.ndjson#2,house,ma9,1,1,0.99999,1,house,0.99999,pear,1e-05,dog,0.0,0,0.05529
+air_test,ice cream.ndjson#0,ice cream,ma9,1,1,0.9998,1,ice cream,0.9998,tree,6e-05,key,4e-05,0,0.06096
+air_test,ice cream.ndjson#1,ice cream,ma9,1,1,0.99998,1,ice cream,0.99998,cup,1e-05,snowman,0.0,0,0.10422
+air_test,ice cream.ndjson#2,ice cream,ma9,1,1,0.99996,1,ice cream,0.99996,lightning,2e-05,bird,1e-05,0,0.14049
+air_test,key.ndjson#0,key,ma9,1,1,0.88757,1,key,0.88757,dog,0.08662,van,0.01936,0,0.04884
+air_test,key.ndjson#1,key,ma9,1,1,0.97813,1,key,0.97813,dog,0.01314,duck,0.00662,0,0.06827
+air_test,key.ndjson#2,key,ma9,1,1,0.98635,1,key,0.98635,moon,0.00764,lightning,0.00232,0,0.05594
+air_test,ladder.ndjson#0,ladder,ma9,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.06288
+air_test,ladder.ndjson#1,ladder,ma9,1,1,0.98079,1,ladder,0.98079,dog,0.00685,house,0.00551,0,0.28629
+air_test,ladder.ndjson#2,ladder,ma9,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.05701
+air_test,lightning.ndjson#0,lightning,ma9,1,1,0.99999,1,lightning,0.99999,ice cream,0.0,tree,0.0,0,0.02539
+air_test,lightning.ndjson#1,lightning,ma9,1,1,0.99988,1,lightning,0.99988,star,0.00011,tree,0.0,0,0.04415
+air_test,lightning.ndjson#2,lightning,ma9,1,1,1.0,1,lightning,1.0,star,0.0,bird,0.0,0,0.03326
+air_test,moon.ndjson#0,moon,ma9,1,1,0.99999,1,moon,0.99999,eye,0.0,bird,0.0,0,0.05946
+air_test,moon.ndjson#1,moon,ma9,1,1,0.96198,1,moon,0.96198,pear,0.01994,key,0.00751,0,0.1051
+air_test,moon.ndjson#2,moon,ma9,1,1,0.84621,1,moon,0.84621,pear,0.05427,lightning,0.03685,0,0.12904
+air_test,moustache.ndjson#0,moustache,ma9,1,1,1.0,1,moustache,1.0,bird,0.0,duck,0.0,0,0.02567
+air_test,moustache.ndjson#1,moustache,ma9,1,1,0.99992,1,moustache,0.99992,fish,4e-05,key,2e-05,0,0.04994
+air_test,moustache.ndjson#2,moustache,ma9,1,1,0.99984,1,moustache,0.99984,bird,0.00014,duck,1e-05,0,0.01775
+air_test,mug.ndjson#0,mug,ma9,0,1,0.36519,2,cup,0.63438,mug,0.36519,fish,0.00017,1,0.08102
+air_test,mug.ndjson#1,mug,ma9,1,1,0.6746,1,mug,0.6746,cup,0.20613,envelope,0.10073,1,0.06732
+air_test,mug.ndjson#2,mug,ma9,0,0,0.01794,6,cup,0.44354,fish,0.29748,eyeglasses,0.12756,1,0.08381
+air_test,pear.ndjson#0,pear,ma9,1,1,0.99932,1,pear,0.99932,moon,0.00029,key,0.00017,0,0.03718
+air_test,pear.ndjson#1,pear,ma9,1,1,0.99996,1,pear,0.99996,apple,3e-05,snowman,0.0,0,0.06539
+air_test,pear.ndjson#2,pear,ma9,1,1,0.9986,1,pear,0.9986,moon,0.0007,key,0.0003,0,0.05338
+air_test,smiley face.ndjson#0,smiley face,ma9,1,1,0.99729,1,smiley face,0.99729,moon,0.00167,moustache,0.00075,0,0.09184
+air_test,smiley face.ndjson#1,smiley face,ma9,1,1,0.99612,1,smiley face,0.99612,moon,0.0038,dog,2e-05,0,0.15797
+air_test,smiley face.ndjson#2,smiley face,ma9,1,1,0.97479,1,smiley face,0.97479,moustache,0.00709,crown,0.00483,0,0.0607
+air_test,snowman.ndjson#0,snowman,ma9,0,1,0.43576,2,key,0.47955,snowman,0.43576,ice cream,0.03292,1,0.0346
+air_test,snowman.ndjson#1,snowman,ma9,1,1,0.99999,1,snowman,0.99999,key,1e-05,pear,0.0,0,0.04438
+air_test,snowman.ndjson#2,snowman,ma9,1,1,0.99674,1,snowman,0.99674,sun,0.00162,cat,0.00055,0,0.07719
+air_test,star.ndjson#0,star,ma9,1,1,0.99778,1,star,0.99778,fish,0.00219,bird,1e-05,0,0.06816
+air_test,star.ndjson#1,star,ma9,1,1,0.99381,1,star,0.99381,bird,0.00433,fish,0.00168,0,0.09213
+air_test,star.ndjson#2,star,ma9,1,1,0.99998,1,star,0.99998,bird,1e-05,crown,0.0,0,0.06491
+air_test,sun.ndjson#0,sun,ma9,1,1,0.97787,1,sun,0.97787,cat,0.02205,bird,5e-05,0,0.1781
+air_test,sun.ndjson#1,sun,ma9,1,1,1.0,1,sun,1.0,bird,0.0,cat,0.0,0,0.13658
+air_test,sun.ndjson#2,sun,ma9,1,1,0.57808,1,sun,0.57808,bird,0.19921,mug,0.06559,0,0.21401
+air_test,tree.ndjson#0,tree,ma9,1,1,0.98978,1,tree,0.98978,bird,0.00467,cup,0.00382,0,0.1307
+air_test,tree.ndjson#1,tree,ma9,1,1,0.44278,1,tree,0.44278,umbrella,0.38648,lightning,0.10515,0,0.09962
+air_test,tree.ndjson#2,tree,ma9,1,1,0.99749,1,tree,0.99749,umbrella,0.00154,ice cream,0.00065,0,0.07076
+air_test,umbrella.ndjson#0,umbrella,ma9,1,1,0.99997,1,umbrella,0.99997,bird,2e-05,house,0.0,0,0.0373
+air_test,umbrella.ndjson#1,umbrella,ma9,1,1,1.0,1,umbrella,1.0,bird,0.0,eyeglasses,0.0,0,0.06406
+air_test,umbrella.ndjson#2,umbrella,ma9,1,1,0.99797,1,umbrella,0.99797,bird,0.00173,house,0.00018,0,0.08043
+air_test,van.ndjson#0,van,ma9,1,1,0.98778,1,van,0.98778,car,0.01221,dog,0.0,0,0.03832
+air_test,van.ndjson#1,van,ma9,1,1,0.99299,1,van,0.99299,car,0.00701,dog,0.0,0,0.05908
+air_test,van.ndjson#2,van,ma9,1,1,0.87354,1,van,0.87354,car,0.12636,eyeglasses,8e-05,0,0.07839
+air_test,apple.ndjson#0,apple,gauss64,1,1,0.99586,1,apple,0.99586,pear,0.00407,snowman,4e-05,0,0.03859
+air_test,apple.ndjson#1,apple,gauss64,1,1,0.93711,1,apple,0.93711,pear,0.06238,snowman,0.00022,0,0.01486
+air_test,apple.ndjson#2,apple,gauss64,1,1,0.99449,1,apple,0.99449,pear,0.00495,moustache,0.00036,0,0.022
+air_test,bird.ndjson#0,bird,gauss64,1,1,0.91457,1,bird,0.91457,duck,0.07412,dog,0.00712,0,0.02811
+air_test,bird.ndjson#1,bird,gauss64,1,1,0.83918,1,bird,0.83918,tree,0.13335,duck,0.01703,0,0.01972
+air_test,bird.ndjson#2,bird,gauss64,1,1,0.97929,1,bird,0.97929,duck,0.02045,tree,0.00024,0,0.02797
+air_test,car.ndjson#0,car,gauss64,1,1,0.99948,1,car,0.99948,van,0.00052,dog,0.0,0,0.01298
+air_test,car.ndjson#1,car,gauss64,0,0,0.10944,4,eyeglasses,0.32616,cup,0.19605,ice cream,0.13298,1,0.0271
+air_test,car.ndjson#2,car,gauss64,1,1,0.73464,1,car,0.73464,van,0.26239,dog,0.00152,0,0.02772
+air_test,cat.ndjson#0,cat,gauss64,1,1,0.84508,1,cat,0.84508,dog,0.15462,duck,0.00012,0,0.03561
+air_test,cat.ndjson#1,cat,gauss64,1,1,0.99642,1,cat,0.99642,dog,0.00353,fish,2e-05,0,0.04079
+air_test,cat.ndjson#2,cat,gauss64,1,1,0.99985,1,cat,0.99985,sun,0.0001,bird,3e-05,0,0.02367
+air_test,cloud.ndjson#0,cloud,gauss64,1,1,0.99886,1,cloud,0.99886,car,0.00098,van,0.00013,0,0.01246
+air_test,cloud.ndjson#1,cloud,gauss64,1,1,0.99959,1,cloud,0.99959,moustache,0.00018,bird,0.00011,0,0.01542
+air_test,cloud.ndjson#2,cloud,gauss64,1,1,0.99377,1,cloud,0.99377,van,0.00189,moustache,0.00125,0,0.02441
+air_test,crown.ndjson#0,crown,gauss64,1,1,0.99999,1,crown,0.99999,key,1e-05,fish,0.0,0,0.02236
+air_test,crown.ndjson#1,crown,gauss64,1,1,0.99851,1,crown,0.99851,key,0.00123,cloud,0.00016,0,0.02072
+air_test,crown.ndjson#2,crown,gauss64,1,1,1.0,1,crown,1.0,house,0.0,dog,0.0,0,0.0288
+air_test,cup.ndjson#0,cup,gauss64,1,1,0.85673,1,cup,0.85673,mug,0.11324,ladder,0.02778,0,0.02116
+air_test,cup.ndjson#1,cup,gauss64,1,1,0.97503,1,cup,0.97503,mug,0.02401,cat,0.00033,0,0.03235
+air_test,cup.ndjson#2,cup,gauss64,0,1,0.27576,2,ladder,0.45521,cup,0.27576,cat,0.26435,0,0.04179
+air_test,dog.ndjson#0,dog,gauss64,1,1,0.99622,1,dog,0.99622,cat,0.00207,key,0.00092,0,0.01544
+air_test,dog.ndjson#1,dog,gauss64,1,1,0.99937,1,dog,0.99937,moon,0.00019,fish,0.0001,0,0.03657
+air_test,dog.ndjson#2,dog,gauss64,1,1,1.0,1,dog,1.0,cat,0.0,moon,0.0,0,0.05351
+air_test,duck.ndjson#0,duck,gauss64,0,1,0.18827,2,bird,0.77266,duck,0.18827,moustache,0.01767,0,0.01306
+air_test,duck.ndjson#1,duck,gauss64,0,1,0.19896,2,bird,0.8008,duck,0.19896,cloud,8e-05,0,0.01931
+air_test,duck.ndjson#2,duck,gauss64,1,1,0.89362,1,duck,0.89362,bird,0.10201,moustache,0.00319,0,0.0164
+air_test,envelope.ndjson#0,envelope,gauss64,1,1,1.0,1,envelope,1.0,crown,0.0,fish,0.0,0,0.02575
+air_test,envelope.ndjson#1,envelope,gauss64,1,1,1.0,1,envelope,1.0,cup,0.0,crown,0.0,0,0.03893
+air_test,envelope.ndjson#2,envelope,gauss64,1,1,0.99997,1,envelope,0.99997,cup,3e-05,mug,0.0,0,0.0427
+air_test,eye.ndjson#0,eye,gauss64,1,1,0.99992,1,eye,0.99992,moon,5e-05,smiley face,1e-05,0,0.03111
+air_test,eye.ndjson#1,eye,gauss64,1,1,0.99995,1,eye,0.99995,fish,5e-05,smiley face,0.0,0,0.01815
+air_test,eye.ndjson#2,eye,gauss64,0,1,0.18185,2,moon,0.76804,eye,0.18185,smiley face,0.04923,0,0.03671
+air_test,eyeglasses.ndjson#0,eyeglasses,gauss64,1,1,0.99926,1,eyeglasses,0.99926,key,0.00026,eye,0.00014,0,0.01238
+air_test,eyeglasses.ndjson#1,eyeglasses,gauss64,1,1,0.98471,1,eyeglasses,0.98471,key,0.01424,cup,0.0003,0,0.00976
+air_test,eyeglasses.ndjson#2,eyeglasses,gauss64,1,1,0.98276,1,eyeglasses,0.98276,cup,0.01231,key,0.0025,0,0.0221
+air_test,fish.ndjson#0,fish,gauss64,1,1,0.99891,1,fish,0.99891,moustache,0.00067,hat,0.00018,0,0.01556
+air_test,fish.ndjson#1,fish,gauss64,1,1,0.99996,1,fish,0.99996,key,1e-05,bird,1e-05,0,0.0299
+air_test,fish.ndjson#2,fish,gauss64,1,1,0.99752,1,fish,0.99752,key,0.00199,moustache,0.00037,0,0.02848
+air_test,hat.ndjson#0,hat,gauss64,1,1,0.99997,1,hat,0.99997,mug,1e-05,cup,0.0,0,0.01684
+air_test,hat.ndjson#1,hat,gauss64,1,1,0.99992,1,hat,0.99992,cloud,2e-05,moon,2e-05,0,0.01117
+air_test,hat.ndjson#2,hat,gauss64,1,1,0.98861,1,hat,0.98861,moustache,0.00724,house,0.00095,0,0.0101
+air_test,house.ndjson#0,house,gauss64,1,1,1.0,1,house,1.0,dog,0.0,cat,0.0,0,0.02279
+air_test,house.ndjson#1,house,gauss64,1,1,0.99558,1,house,0.99558,hat,0.00285,ice cream,0.00057,0,0.01933
+air_test,house.ndjson#2,house,gauss64,1,1,1.0,1,house,1.0,pear,0.0,dog,0.0,0,0.02568
+air_test,ice cream.ndjson#0,ice cream,gauss64,1,1,0.99997,1,ice cream,0.99997,snowman,1e-05,bird,0.0,0,0.02043
+air_test,ice cream.ndjson#1,ice cream,gauss64,1,1,1.0,1,ice cream,1.0,bird,0.0,snowman,0.0,0,0.02478
+air_test,ice cream.ndjson#2,ice cream,gauss64,1,1,1.0,1,ice cream,1.0,cup,0.0,bird,0.0,0,0.0344
+air_test,key.ndjson#0,key,gauss64,1,1,0.7616,1,key,0.7616,dog,0.19251,van,0.03449,0,0.02337
+air_test,key.ndjson#1,key,gauss64,1,1,0.93145,1,key,0.93145,dog,0.05002,duck,0.01288,0,0.05199
+air_test,key.ndjson#2,key,gauss64,1,1,0.94361,1,key,0.94361,moon,0.01615,lightning,0.016,0,0.01978
+air_test,ladder.ndjson#0,ladder,gauss64,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.03248
+air_test,ladder.ndjson#1,ladder,gauss64,1,1,0.98411,1,ladder,0.98411,dog,0.01,cat,0.00314,0,0.25486
+air_test,ladder.ndjson#2,ladder,gauss64,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.01594
+air_test,lightning.ndjson#0,lightning,gauss64,1,1,0.99999,1,lightning,0.99999,ice cream,0.0,tree,0.0,0,0.01343
+air_test,lightning.ndjson#1,lightning,gauss64,1,1,0.9997,1,lightning,0.9997,star,0.00028,bird,1e-05,0,0.01843
+air_test,lightning.ndjson#2,lightning,gauss64,1,1,0.99996,1,lightning,0.99996,bird,3e-05,star,1e-05,0,0.02261
+air_test,moon.ndjson#0,moon,gauss64,1,1,0.99996,1,moon,0.99996,eye,1e-05,apple,1e-05,0,0.02096
+air_test,moon.ndjson#1,moon,gauss64,1,1,0.96334,1,moon,0.96334,pear,0.01793,key,0.00917,0,0.0234
+air_test,moon.ndjson#2,moon,gauss64,1,1,0.89055,1,moon,0.89055,lightning,0.07404,bird,0.02204,0,0.03316
+air_test,moustache.ndjson#0,moustache,gauss64,1,1,0.99999,1,moustache,0.99999,bird,0.0,fish,0.0,0,0.0105
+air_test,moustache.ndjson#1,moustache,gauss64,1,1,0.99988,1,moustache,0.99988,key,6e-05,eyeglasses,3e-05,0,0.01699
+air_test,moustache.ndjson#2,moustache,gauss64,1,1,0.99978,1,moustache,0.99978,bird,0.00019,duck,2e-05,0,0.00844
+air_test,mug.ndjson#0,mug,gauss64,1,1,0.79821,1,mug,0.79821,cup,0.20095,fish,0.0008,0,0.043
+air_test,mug.ndjson#1,mug,gauss64,1,1,0.44722,1,mug,0.44722,cup,0.35607,envelope,0.18724,1,0.02221
+air_test,mug.ndjson#2,mug,gauss64,0,0,0.01343,7,cup,0.34691,eyeglasses,0.19018,pear,0.17482,1,0.02866
+air_test,pear.ndjson#0,pear,gauss64,1,1,0.99432,1,pear,0.99432,key,0.00504,moon,0.00037,0,0.0154
+air_test,pear.ndjson#1,pear,gauss64,1,1,0.99987,1,pear,0.99987,apple,0.00011,snowman,1e-05,0,0.01654
+air_test,pear.ndjson#2,pear,gauss64,1,1,0.99802,1,pear,0.99802,moon,0.00133,key,0.00053,0,0.02591
+air_test,smiley face.ndjson#0,smiley face,gauss64,1,1,0.9951,1,smiley face,0.9951,moustache,0.0024,moon,0.00216,0,0.05764
+air_test,smiley face.ndjson#1,smiley face,gauss64,1,1,0.99809,1,smiley face,0.99809,moon,0.00178,moustache,6e-05,0,0.04965
+air_test,smiley face.ndjson#2,smiley face,gauss64,1,1,0.9721,1,smiley face,0.9721,moustache,0.00825,crown,0.00642,0,0.0347
+air_test,snowman.ndjson#0,snowman,gauss64,1,1,0.75206,1,snowman,0.75206,key,0.22506,ice cream,0.01454,0,0.01092
+air_test,snowman.ndjson#1,snowman,gauss64,1,1,0.99999,1,snowman,0.99999,key,1e-05,cat,0.0,0,0.02209
+air_test,snowman.ndjson#2,snowman,gauss64,1,1,0.99897,1,snowman,0.99897,sun,0.00038,cat,0.00028,0,0.02494
+air_test,star.ndjson#0,star,gauss64,1,1,0.9991,1,star,0.9991,fish,0.00089,sun,0.0,0,0.02901
+air_test,star.ndjson#1,star,gauss64,1,1,0.99624,1,star,0.99624,bird,0.00328,fish,0.00031,0,0.0349
+air_test,star.ndjson#2,star,gauss64,1,1,0.99984,1,star,0.99984,bird,0.00011,crown,3e-05,0,0.0264
+air_test,sun.ndjson#0,sun,gauss64,1,1,0.99943,1,sun,0.99943,cat,0.00057,bird,0.0,0,0.04898
+air_test,sun.ndjson#1,sun,gauss64,1,1,1.0,1,sun,1.0,star,0.0,cat,0.0,0,0.02453
+air_test,sun.ndjson#2,sun,gauss64,1,1,0.99966,1,sun,0.99966,dog,0.00027,bird,4e-05,0,0.07128
+air_test,tree.ndjson#0,tree,gauss64,1,1,0.9997,1,tree,0.9997,bird,0.00017,umbrella,9e-05,0,0.02383
+air_test,tree.ndjson#1,tree,gauss64,0,1,0.27555,2,lightning,0.3334,tree,0.27555,umbrella,0.21156,1,0.04817
+air_test,tree.ndjson#2,tree,gauss64,1,1,0.99999,1,tree,0.99999,umbrella,0.0,ice cream,0.0,0,0.02732
+air_test,umbrella.ndjson#0,umbrella,gauss64,1,1,0.99989,1,umbrella,0.99989,bird,7e-05,house,1e-05,0,0.01287
+air_test,umbrella.ndjson#1,umbrella,gauss64,1,1,0.99999,1,umbrella,0.99999,bird,0.0,eye,0.0,0,0.02281
+air_test,umbrella.ndjson#2,umbrella,gauss64,1,1,0.99891,1,umbrella,0.99891,bird,0.00098,dog,3e-05,0,0.03323
+air_test,van.ndjson#0,van,gauss64,1,1,0.98746,1,van,0.98746,car,0.01253,dog,0.0,0,0.01732
+air_test,van.ndjson#1,van,gauss64,1,1,0.95557,1,van,0.95557,car,0.04443,dog,0.0,0,0.02028
+air_test,van.ndjson#2,van,gauss64,1,1,0.82697,1,van,0.82697,car,0.17283,eyeglasses,0.00015,0,0.03101
+air_test,apple.ndjson#0,apple,gauss128,1,1,0.99479,1,apple,0.99479,pear,0.00517,snowman,2e-05,0,0.04954
+air_test,apple.ndjson#1,apple,gauss128,1,1,0.93058,1,apple,0.93058,pear,0.06882,snowman,0.00031,0,0.03937
+air_test,apple.ndjson#2,apple,gauss128,1,1,0.93228,1,apple,0.93228,pear,0.06705,moustache,0.00026,0,0.06195
+air_test,bird.ndjson#0,bird,gauss128,1,1,0.90635,1,bird,0.90635,duck,0.0852,dog,0.0078,0,0.05423
+air_test,bird.ndjson#1,bird,gauss128,1,1,0.85923,1,bird,0.85923,tree,0.09657,lightning,0.0349,0,0.03746
+air_test,bird.ndjson#2,bird,gauss128,1,1,0.97622,1,bird,0.97622,duck,0.02343,tree,0.00035,0,0.07311
+air_test,car.ndjson#0,car,gauss128,1,1,0.99941,1,car,0.99941,van,0.00059,dog,0.0,0,0.02893
+air_test,car.ndjson#1,car,gauss128,0,0,0.04729,6,ice cream,0.52875,key,0.12153,dog,0.07737,1,0.04979
+air_test,car.ndjson#2,car,gauss128,0,1,0.43804,2,van,0.56102,car,0.43804,dog,0.0004,1,0.05966
+air_test,cat.ndjson#0,cat,gauss128,1,1,0.96298,1,cat,0.96298,dog,0.03672,duck,0.00016,0,0.06122
+air_test,cat.ndjson#1,cat,gauss128,1,1,0.9842,1,cat,0.9842,dog,0.01578,bird,1e-05,0,0.13116
+air_test,cat.ndjson#2,cat,gauss128,1,1,0.99828,1,cat,0.99828,sun,0.00102,bird,0.00052,0,0.06088
+air_test,cloud.ndjson#0,cloud,gauss128,1,1,0.98321,1,cloud,0.98321,car,0.01016,van,0.0049,0,0.02545
+air_test,cloud.ndjson#1,cloud,gauss128,1,1,0.92393,1,cloud,0.92393,eye,0.02793,moustache,0.01657,0,0.02895
+air_test,cloud.ndjson#2,cloud,gauss128,1,1,0.89275,1,cloud,0.89275,fish,0.05401,moustache,0.01994,0,0.03554
+air_test,crown.ndjson#0,crown,gauss128,1,1,0.99994,1,crown,0.99994,key,5e-05,fish,0.0,0,0.05166
+air_test,crown.ndjson#1,crown,gauss128,1,1,0.41591,1,crown,0.41591,cloud,0.39633,key,0.17779,0,0.05209
+air_test,crown.ndjson#2,crown,gauss128,1,1,1.0,1,crown,1.0,dog,0.0,moon,0.0,0,0.05274
+air_test,cup.ndjson#0,cup,gauss128,1,1,0.86348,1,cup,0.86348,ladder,0.07747,mug,0.05681,0,0.0421
+air_test,cup.ndjson#1,cup,gauss128,1,1,0.98458,1,cup,0.98458,mug,0.01502,cat,0.00016,0,0.05407
+air_test,cup.ndjson#2,cup,gauss128,0,1,0.30594,2,ladder,0.68812,cup,0.30594,cat,0.00537,0,0.0741
+air_test,dog.ndjson#0,dog,gauss128,1,1,0.99562,1,dog,0.99562,cat,0.00209,key,0.00118,0,0.02673
+air_test,dog.ndjson#1,dog,gauss128,1,1,0.9979,1,dog,0.9979,fish,0.00064,moustache,0.00043,0,0.07158
+air_test,dog.ndjson#2,dog,gauss128,1,1,1.0,1,dog,1.0,cat,0.0,moon,0.0,0,0.07202
+air_test,duck.ndjson#0,duck,gauss128,0,1,0.15008,2,bird,0.7433,duck,0.15008,moustache,0.0634,0,0.02066
+air_test,duck.ndjson#1,duck,gauss128,0,1,0.30382,2,bird,0.69586,duck,0.30382,cloud,0.00011,0,0.02917
+air_test,duck.ndjson#2,duck,gauss128,1,1,0.90365,1,duck,0.90365,bird,0.09116,moustache,0.00452,0,0.02996
+air_test,envelope.ndjson#0,envelope,gauss128,1,1,1.0,1,envelope,1.0,crown,0.0,cup,0.0,0,0.03952
+air_test,envelope.ndjson#1,envelope,gauss128,1,1,1.0,1,envelope,1.0,cup,0.0,house,0.0,0,0.04752
+air_test,envelope.ndjson#2,envelope,gauss128,1,1,0.99932,1,envelope,0.99932,cup,0.00065,mug,3e-05,0,0.09278
+air_test,eye.ndjson#0,eye,gauss128,1,1,0.99986,1,eye,0.99986,moon,0.00011,smiley face,2e-05,0,0.04349
+air_test,eye.ndjson#1,eye,gauss128,1,1,0.99988,1,eye,0.99988,fish,0.00012,moon,0.0,0,0.04979
+air_test,eye.ndjson#2,eye,gauss128,0,1,0.04156,2,moon,0.94415,eye,0.04156,smiley face,0.01412,0,0.10994
+air_test,eyeglasses.ndjson#0,eyeglasses,gauss128,1,1,0.96049,1,eyeglasses,0.96049,key,0.03135,moustache,0.00417,0,0.02719
+air_test,eyeglasses.ndjson#1,eyeglasses,gauss128,1,1,0.98778,1,eyeglasses,0.98778,key,0.01173,cup,0.00017,0,0.02285
+air_test,eyeglasses.ndjson#2,eyeglasses,gauss128,1,1,0.9872,1,eyeglasses,0.9872,cup,0.00654,smiley face,0.00348,0,0.06207
+air_test,fish.ndjson#0,fish,gauss128,1,1,0.9941,1,fish,0.9941,moustache,0.0034,hat,0.00091,0,0.03367
+air_test,fish.ndjson#1,fish,gauss128,1,1,0.99985,1,fish,0.99985,dog,3e-05,key,2e-05,0,0.05584
+air_test,fish.ndjson#2,fish,gauss128,1,1,0.99947,1,fish,0.99947,moustache,0.00026,key,0.00018,0,0.04838
+air_test,hat.ndjson#0,hat,gauss128,1,1,0.99997,1,hat,0.99997,mug,2e-05,car,1e-05,0,0.02833
+air_test,hat.ndjson#1,hat,gauss128,1,1,0.99992,1,hat,0.99992,moon,2e-05,cloud,1e-05,0,0.01667
+air_test,hat.ndjson#2,hat,gauss128,1,1,0.98975,1,hat,0.98975,moustache,0.0047,house,0.00179,0,0.02371
+air_test,house.ndjson#0,house,gauss128,1,1,0.99997,1,house,0.99997,dog,2e-05,cat,0.0,0,0.05001
+air_test,house.ndjson#1,house,gauss128,1,1,0.98993,1,house,0.98993,hat,0.00917,cup,0.00021,0,0.03406
+air_test,house.ndjson#2,house,gauss128,1,1,0.99999,1,house,0.99999,pear,1e-05,dog,0.0,0,0.04
+air_test,ice cream.ndjson#0,ice cream,gauss128,1,1,0.99993,1,ice cream,0.99993,snowman,2e-05,tree,2e-05,0,0.04371
+air_test,ice cream.ndjson#1,ice cream,gauss128,1,1,0.99999,1,ice cream,0.99999,cup,1e-05,key,0.0,0,0.07467
+air_test,ice cream.ndjson#2,ice cream,gauss128,1,1,1.0,1,ice cream,1.0,lightning,0.0,bird,0.0,0,0.09814
+air_test,key.ndjson#0,key,gauss128,1,1,0.85207,1,key,0.85207,dog,0.11863,van,0.02206,0,0.03825
+air_test,key.ndjson#1,key,gauss128,1,1,0.96076,1,key,0.96076,dog,0.02582,duck,0.01034,0,0.06097
+air_test,key.ndjson#2,key,gauss128,1,1,0.94098,1,key,0.94098,moon,0.03106,lightning,0.01509,0,0.04098
+air_test,ladder.ndjson#0,ladder,gauss128,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.05363
+air_test,ladder.ndjson#1,ladder,gauss128,1,1,0.99134,1,ladder,0.99134,cup,0.00287,mug,0.00199,0,0.27773
+air_test,ladder.ndjson#2,ladder,gauss128,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.04696
+air_test,lightning.ndjson#0,lightning,gauss128,1,1,1.0,1,lightning,1.0,ice cream,0.0,tree,0.0,0,0.02322
+air_test,lightning.ndjson#1,lightning,gauss128,1,1,0.99993,1,lightning,0.99993,star,7e-05,tree,0.0,0,0.03325
+air_test,lightning.ndjson#2,lightning,gauss128,1,1,1.0,1,lightning,1.0,star,0.0,bird,0.0,0,0.03051
+air_test,moon.ndjson#0,moon,gauss128,1,1,0.99998,1,moon,0.99998,eye,1e-05,apple,0.0,0,0.04641
+air_test,moon.ndjson#1,moon,gauss128,1,1,0.96644,1,moon,0.96644,key,0.01414,pear,0.01101,0,0.06772
+air_test,moon.ndjson#2,moon,gauss128,1,1,0.93254,1,moon,0.93254,lightning,0.03962,pear,0.01326,0,0.08787
+air_test,moustache.ndjson#0,moustache,gauss128,1,1,1.0,1,moustache,1.0,bird,0.0,fish,0.0,0,0.01883
+air_test,moustache.ndjson#1,moustache,gauss128,1,1,0.99992,1,moustache,0.99992,fish,3e-05,key,2e-05,0,0.03624
+air_test,moustache.ndjson#2,moustache,gauss128,1,1,0.99975,1,moustache,0.99975,bird,0.00022,duck,2e-05,0,0.01511
+air_test,mug.ndjson#0,mug,gauss128,1,1,0.52708,1,mug,0.52708,cup,0.47227,fish,0.00037,0,0.06076
+air_test,mug.ndjson#1,mug,gauss128,1,1,0.65498,1,mug,0.65498,cup,0.24214,envelope,0.08915,1,0.04845
+air_test,mug.ndjson#2,mug,gauss128,0,0,0.01632,7,cup,0.52724,fish,0.17676,pear,0.09739,1,0.05457
+air_test,pear.ndjson#0,pear,gauss128,1,1,0.99889,1,pear,0.99889,key,0.00052,moon,0.00038,0,0.02791
+air_test,pear.ndjson#1,pear,gauss128,1,1,0.99992,1,pear,0.99992,apple,5e-05,hat,1e-05,0,0.04604
+air_test,pear.ndjson#2,pear,gauss128,1,1,0.99893,1,pear,0.99893,moon,0.00055,key,0.00035,0,0.0389
+air_test,smiley face.ndjson#0,smiley face,gauss128,1,1,0.99369,1,smiley face,0.99369,moon,0.00459,moustache,0.00134,0,0.08869
+air_test,smiley face.ndjson#1,smiley face,gauss128,1,1,0.99963,1,smiley face,0.99963,moon,0.00036,moustache,0.0,0,0.11094
+air_test,smiley face.ndjson#2,smiley face,gauss128,1,1,0.9671,1,smiley face,0.9671,moustache,0.00998,eye,0.00567,0,0.05373
+air_test,snowman.ndjson#0,snowman,gauss128,0,1,0.43112,2,key,0.50602,snowman,0.43112,ice cream,0.02207,1,0.0261
+air_test,snowman.ndjson#1,snowman,gauss128,1,1,0.99999,1,snowman,0.99999,key,1e-05,pear,0.0,0,0.03089
+air_test,snowman.ndjson#2,snowman,gauss128,1,1,0.9991,1,snowman,0.9991,sun,0.00039,cat,0.00023,0,0.05592
+air_test,star.ndjson#0,star,gauss128,1,1,0.99871,1,star,0.99871,fish,0.00128,bird,0.0,0,0.05112
+air_test,star.ndjson#1,star,gauss128,1,1,0.99659,1,star,0.99659,bird,0.0025,fish,0.00076,0,0.06623
+air_test,star.ndjson#2,star,gauss128,1,1,0.99997,1,star,0.99997,bird,2e-05,crown,1e-05,0,0.05252
+air_test,sun.ndjson#0,sun,gauss128,1,1,0.9998,1,sun,0.9998,cat,0.0002,bird,0.0,0,0.11719
+air_test,sun.ndjson#1,sun,gauss128,1,1,1.0,1,sun,1.0,star,0.0,cat,0.0,0,0.08239
+air_test,sun.ndjson#2,sun,gauss128,1,1,0.99414,1,sun,0.99414,dog,0.00365,bird,0.00194,0,0.15687
+air_test,tree.ndjson#0,tree,gauss128,1,1,0.99938,1,tree,0.99938,bird,0.00036,umbrella,0.00014,0,0.05477
+air_test,tree.ndjson#1,tree,gauss128,0,1,0.19737,2,umbrella,0.4605,tree,0.19737,key,0.15922,1,0.0827
+air_test,tree.ndjson#2,tree,gauss128,1,1,0.999,1,tree,0.999,umbrella,0.00067,ice cream,0.00021,0,0.06065
+air_test,umbrella.ndjson#0,umbrella,gauss128,1,1,0.99995,1,umbrella,0.99995,bird,3e-05,house,1e-05,0,0.0245
+air_test,umbrella.ndjson#1,umbrella,gauss128,1,1,1.0,1,umbrella,1.0,bird,0.0,eye,0.0,0,0.04845
+air_test,umbrella.ndjson#2,umbrella,gauss128,1,1,0.99625,1,umbrella,0.99625,bird,0.00338,house,0.00021,0,0.0617
+air_test,van.ndjson#0,van,gauss128,1,1,0.98918,1,van,0.98918,car,0.01082,dog,0.0,0,0.0276
+air_test,van.ndjson#1,van,gauss128,1,1,0.98559,1,van,0.98559,car,0.01441,dog,0.0,0,0.04281
+air_test,van.ndjson#2,van,gauss128,1,1,0.80404,1,van,0.80404,car,0.19585,eyeglasses,9e-05,0,0.05849
+air_test,apple.ndjson#0,apple,gauss256,1,1,0.9844,1,apple,0.9844,pear,0.01558,snowman,1e-05,0,0.10124
+air_test,apple.ndjson#1,apple,gauss256,1,1,0.81736,1,apple,0.81736,pear,0.18115,snowman,0.00124,0,0.10368
+air_test,apple.ndjson#2,apple,gauss256,1,1,0.7675,1,apple,0.7675,pear,0.23081,snowman,0.00069,0,0.149
+air_test,bird.ndjson#0,bird,gauss256,0,1,0.48292,2,duck,0.48584,bird,0.48292,dog,0.02735,1,0.12814
+air_test,bird.ndjson#1,bird,gauss256,1,1,0.75918,1,bird,0.75918,tree,0.21862,lightning,0.01174,0,0.07299
+air_test,bird.ndjson#2,bird,gauss256,1,1,0.99386,1,bird,0.99386,duck,0.00496,tree,0.00116,0,0.10426
+air_test,car.ndjson#0,car,gauss256,1,1,0.99541,1,car,0.99541,van,0.00459,dog,0.0,0,0.06898
+air_test,car.ndjson#1,car,gauss256,0,0,0.00662,10,ice cream,0.2903,umbrella,0.22662,key,0.1838,1,0.10763
+air_test,car.ndjson#2,car,gauss256,1,1,0.54677,1,car,0.54677,van,0.45305,dog,0.00013,0,0.13763
+air_test,cat.ndjson#0,cat,gauss256,1,1,0.83483,1,cat,0.83483,dog,0.12846,bird,0.01468,0,0.12582
+air_test,cat.ndjson#1,cat,gauss256,1,1,0.94839,1,cat,0.94839,dog,0.03401,bird,0.01385,0,0.18359
+air_test,cat.ndjson#2,cat,gauss256,1,1,0.98918,1,cat,0.98918,sun,0.01029,bird,0.0004,0,0.1518
+air_test,cloud.ndjson#0,cloud,gauss256,1,1,0.5209,1,cloud,0.5209,hat,0.19837,van,0.1143,0,0.06309
+air_test,cloud.ndjson#1,cloud,gauss256,0,1,0.1801,3,hat,0.39276,eye,0.30206,cloud,0.1801,1,0.04758
+air_test,cloud.ndjson#2,cloud,gauss256,1,1,0.58711,1,cloud,0.58711,fish,0.14876,hat,0.12546,0,0.04735
+air_test,crown.ndjson#0,crown,gauss256,1,1,0.59136,1,crown,0.59136,cloud,0.23138,key,0.11687,0,0.11512
+air_test,crown.ndjson#1,crown,gauss256,0,0,0.0077,7,cloud,0.86608,key,0.04076,hat,0.02433,1,0.10306
+air_test,crown.ndjson#2,crown,gauss256,1,1,1.0,1,crown,1.0,envelope,0.0,dog,0.0,0,0.11899
+air_test,cup.ndjson#0,cup,gauss256,1,1,0.94949,1,cup,0.94949,mug,0.03967,ladder,0.00954,0,0.06352
+air_test,cup.ndjson#1,cup,gauss256,1,1,0.98764,1,cup,0.98764,mug,0.00893,eyeglasses,0.00167,0,0.11489
+air_test,cup.ndjson#2,cup,gauss256,0,1,0.13214,2,ladder,0.86704,cup,0.13214,cat,0.00055,0,0.12993
+air_test,dog.ndjson#0,dog,gauss256,1,1,0.97222,1,dog,0.97222,duck,0.00558,bird,0.00498,0,0.07317
+air_test,dog.ndjson#1,dog,gauss256,1,1,0.99189,1,dog,0.99189,moon,0.00222,smiley face,0.00216,0,0.1719
+air_test,dog.ndjson#2,dog,gauss256,1,1,0.99998,1,dog,0.99998,cat,2e-05,duck,0.0,0,0.12392
+air_test,duck.ndjson#0,duck,gauss256,0,0,0.04529,4,bird,0.47753,moustache,0.30548,hat,0.16767,0,0.04595
+air_test,duck.ndjson#1,duck,gauss256,0,1,0.25352,2,bird,0.74605,duck,0.25352,cloud,0.00027,0,0.0618
+air_test,duck.ndjson#2,duck,gauss256,1,1,0.91477,1,duck,0.91477,bird,0.08245,moustache,0.00245,0,0.08197
+air_test,envelope.ndjson#0,envelope,gauss256,1,1,0.99999,1,envelope,0.99999,cup,1e-05,mug,0.0,0,0.08341
+air_test,envelope.ndjson#1,envelope,gauss256,1,1,1.0,1,envelope,1.0,cup,0.0,mug,0.0,0,0.11868
+air_test,envelope.ndjson#2,envelope,gauss256,0,1,0.12325,2,cup,0.83244,envelope,0.12325,smiley face,0.02365,1,0.21456
+air_test,eye.ndjson#0,eye,gauss256,1,1,0.99991,1,eye,0.99991,moon,4e-05,smiley face,4e-05,0,0.07529
+air_test,eye.ndjson#1,eye,gauss256,1,1,0.9687,1,eye,0.9687,fish,0.03071,smiley face,0.0002,0,0.12008
+air_test,eye.ndjson#2,eye,gauss256,0,0,0.02838,4,moon,0.49975,smiley face,0.43668,dog,0.03039,0,0.25697
+air_test,eyeglasses.ndjson#0,eyeglasses,gauss256,0,1,0.27734,2,key,0.71125,eyeglasses,0.27734,dog,0.0058,1,0.06277
+air_test,eyeglasses.ndjson#1,eyeglasses,gauss256,1,1,0.82817,1,eyeglasses,0.82817,key,0.16872,dog,0.00201,0,0.04513
+air_test,eyeglasses.ndjson#2,eyeglasses,gauss256,1,1,0.72612,1,eyeglasses,0.72612,key,0.07604,dog,0.06035,0,0.14333
+air_test,fish.ndjson#0,fish,gauss256,1,1,0.98153,1,fish,0.98153,moustache,0.00732,cloud,0.00336,0,0.08014
+air_test,fish.ndjson#1,fish,gauss256,1,1,0.96741,1,fish,0.96741,cloud,0.01311,crown,0.00368,0,0.12101
+air_test,fish.ndjson#2,fish,gauss256,1,1,0.99664,1,fish,0.99664,key,0.00269,moustache,0.00028,0,0.11308
+air_test,hat.ndjson#0,hat,gauss256,1,1,0.99999,1,hat,0.99999,mug,0.0,car,0.0,0,0.08287
+air_test,hat.ndjson#1,hat,gauss256,1,1,0.99988,1,hat,0.99988,moustache,5e-05,bird,2e-05,0,0.05744
+air_test,hat.ndjson#2,hat,gauss256,1,1,0.97684,1,hat,0.97684,moustache,0.01175,cloud,0.00227,0,0.05974
+air_test,house.ndjson#0,house,gauss256,1,1,0.99998,1,house,0.99998,dog,1e-05,pear,0.0,0,0.10618
+air_test,house.ndjson#1,house,gauss256,1,1,0.93125,1,house,0.93125,hat,0.0657,ice cream,0.00081,0,0.10797
+air_test,house.ndjson#2,house,gauss256,1,1,0.99913,1,house,0.99913,pear,0.00081,dog,3e-05,0,0.09327
+air_test,ice cream.ndjson#0,ice cream,gauss256,1,1,0.96187,1,ice cream,0.96187,tree,0.01857,key,0.00711,0,0.07964
+air_test,ice cream.ndjson#1,ice cream,gauss256,1,1,0.99991,1,ice cream,0.99991,key,3e-05,smiley face,2e-05,0,0.13505
+air_test,ice cream.ndjson#2,ice cream,gauss256,1,1,0.98668,1,ice cream,0.98668,lightning,0.00857,smiley face,0.00335,0,0.19967
+air_test,key.ndjson#0,key,gauss256,1,1,0.80959,1,key,0.80959,van,0.14421,dog,0.03476,0,0.07069
+air_test,key.ndjson#1,key,gauss256,1,1,0.98285,1,key,0.98285,dog,0.01171,duck,0.00413,0,0.08654
+air_test,key.ndjson#2,key,gauss256,1,1,0.97115,1,key,0.97115,lightning,0.0127,pear,0.00717,0,0.09103
+air_test,ladder.ndjson#0,ladder,gauss256,1,1,1.0,1,ladder,1.0,cup,0.0,mug,0.0,0,0.08957
+air_test,ladder.ndjson#1,ladder,gauss256,1,1,0.86715,1,ladder,0.86715,dog,0.06561,mug,0.01995,0,0.27071
+air_test,ladder.ndjson#2,ladder,gauss256,1,1,1.0,1,ladder,1.0,cup,0.0,house,0.0,0,0.09678
+air_test,lightning.ndjson#0,lightning,gauss256,1,1,0.99999,1,lightning,0.99999,ice cream,1e-05,tree,0.0,0,0.05559
+air_test,lightning.ndjson#1,lightning,gauss256,1,1,0.99998,1,lightning,0.99998,star,2e-05,tree,0.0,0,0.04861
+air_test,lightning.ndjson#2,lightning,gauss256,1,1,1.0,1,lightning,1.0,key,0.0,star,0.0,0,0.05275
+air_test,moon.ndjson#0,moon,gauss256,1,1,0.99998,1,moon,0.99998,lightning,1e-05,eye,0.0,0,0.09661
+air_test,moon.ndjson#1,moon,gauss256,1,1,0.31833,1,moon,0.31833,pear,0.2944,cup,0.28002,0,0.19039
+air_test,moon.ndjson#2,moon,gauss256,1,1,0.76485,1,moon,0.76485,pear,0.21471,apple,0.00619,0,0.18825
+air_test,moustache.ndjson#0,moustache,gauss256,1,1,1.0,1,moustache,1.0,bird,0.0,duck,0.0,0,0.03976
+air_test,moustache.ndjson#1,moustache,gauss256,1,1,0.99985,1,moustache,0.99985,fish,0.0001,key,2e-05,0,0.086
+air_test,moustache.ndjson#2,moustache,gauss256,1,1,0.99994,1,moustache,0.99994,bird,6e-05,duck,0.0,0,0.03837
+air_test,mug.ndjson#0,mug,gauss256,1,1,0.50901,1,mug,0.50901,cup,0.49047,cat,0.00016,0,0.13179
+air_test,mug.ndjson#1,mug,gauss256,1,1,0.7541,1,mug,0.7541,cup,0.1596,envelope,0.07188,1,0.10815
+air_test,mug.ndjson#2,mug,gauss256,0,0,0.00231,11,cup,0.30287,envelope,0.29225,fish,0.2738,1,0.15539
+air_test,pear.ndjson#0,pear,gauss256,1,1,0.99983,1,pear,0.99983,snowman,4e-05,moon,3e-05,0,0.05899
+air_test,pear.ndjson#1,pear,gauss256,1,1,0.99972,1,pear,0.99972,apple,0.00016,moon,5e-05,0,0.10687
+air_test,pear.ndjson#2,pear,gauss256,1,1,0.99725,1,pear,0.99725,moon,0.00114,apple,0.00032,0,0.07442
+air_test,smiley face.ndjson#0,smiley face,gauss256,1,1,0.99716,1,smiley face,0.99716,moon,0.00136,moustache,0.00109,0,0.09523
+air_test,smiley face.ndjson#1,smiley face,gauss256,1,1,0.78649,1,smiley face,0.78649,moon,0.20922,eye,0.00315,0,0.24491
+air_test,smiley face.ndjson#2,smiley face,gauss256,1,1,0.94399,1,smiley face,0.94399,hat,0.03196,crown,0.00801,0,0.08064
+air_test,snowman.ndjson#0,snowman,gauss256,0,1,0.01077,3,key,0.9127,lightning,0.05307,snowman,0.01077,1,0.05239
+air_test,snowman.ndjson#1,snowman,gauss256,1,1,0.99998,1,snowman,0.99998,key,2e-05,duck,0.0,0,0.08898
+air_test,snowman.ndjson#2,snowman,gauss256,1,1,0.81612,1,snowman,0.81612,sun,0.04395,lightning,0.02723,0,0.14319
+air_test,star.ndjson#0,star,gauss256,1,1,0.99889,1,star,0.99889,fish,0.00092,bird,0.00012,0,0.1323
+air_test,star.ndjson#1,star,gauss256,1,1,0.67051,1,star,0.67051,fish,0.30185,bird,0.02477,0,0.16812
+air_test,star.ndjson#2,star,gauss256,1,1,0.99992,1,star,0.99992,bird,7e-05,crown,0.0,0,0.12697
+air_test,sun.ndjson#0,sun,gauss256,1,1,0.93804,1,sun,0.93804,cat,0.05447,eye,0.00512,0,0.21522
+air_test,sun.ndjson#1,sun,gauss256,1,1,1.0,1,sun,1.0,bird,0.0,star,0.0,0,0.2478
+air_test,sun.ndjson#2,sun,gauss256,0,0,0.01822,6,bird,0.35001,moon,0.29832,cloud,0.15721,1,0.29567
+air_test,tree.ndjson#0,tree,gauss256,1,1,0.99506,1,tree,0.99506,cup,0.00239,bird,0.00144,0,0.11928
+air_test,tree.ndjson#1,tree,gauss256,1,1,0.41173,1,tree,0.41173,umbrella,0.33164,lightning,0.12168,0,0.10894
+air_test,tree.ndjson#2,tree,gauss256,1,1,0.98209,1,tree,0.98209,umbrella,0.01052,ice cream,0.00629,0,0.0966
+air_test,umbrella.ndjson#0,umbrella,gauss256,1,1,0.99994,1,umbrella,0.99994,bird,4e-05,house,1e-05,0,0.0546
+air_test,umbrella.ndjson#1,umbrella,gauss256,1,1,0.99999,1,umbrella,0.99999,eyeglasses,0.0,bird,0.0,0,0.10625
+air_test,umbrella.ndjson#2,umbrella,gauss256,1,1,0.99875,1,umbrella,0.99875,bird,0.00107,house,7e-05,0,0.12341
+air_test,van.ndjson#0,van,gauss256,1,1,0.99589,1,van,0.99589,car,0.0041,dog,1e-05,0,0.06084
+air_test,van.ndjson#1,van,gauss256,1,1,0.99242,1,van,0.99242,car,0.00758,dog,0.0,0,0.09347
+air_test,van.ndjson#2,van,gauss256,1,1,0.87744,1,van,0.87744,car,0.12254,eyeglasses,1e-05,0,0.11654

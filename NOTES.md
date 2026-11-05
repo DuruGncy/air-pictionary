@@ -303,6 +303,74 @@ The 3 rounds without an AI win:
 - The nocls run (21:02-21:10, 8201 frames = 494 s) and the sync run (21:11-21:12, 1214 frames = 73 s) do not overlap. Sync-session round files: tree, bird, eye, pear.
 - `data/air_rounds/` holds one file per target word; repeated targets append.
 
+## Day 4: smoothing, augmentation, air-vs-screen gap
+
+### Protocol
+- **Dev** = `data/air_rounds` (16 truncated live-round drawings): used to choose the smoothing filter and to set augmentation magnitudes. **Test** = `data/air` (90 drawings, 3 per class, all 30 classes, made in plain drawing mode, frozen): report only, never tuned on. 95% Wilson CIs everywhere; paired comparisons use exact McNemar and a paired bootstrap (10k resamples, seed 0).
+- Smoothing is applied offline to the saved RAW strokes (`airdraw.filters.smooth_strokes`) before the shared simplification, so every filter sees the identical drawing. Raw data: `results/day4_air_eval_cnn_28*.csv`, summaries `results/day4_air_summary_cnn_28*.md`, paired analysis `results/day4_paired_test.md/.csv`.
+
+### Headline (filter none)
+| Model | QD test top-1 (n=30000) | Air test top-1 (n=90) | Gap QD - air [approx 95% CI] | Air dev top-1 (n=16) |
+|---|---|---|---|---|
+| `cnn_28` (Day 2 baseline) | 92.8% [92.5, 93.1] | 92.2% (83/90) [84.8, 96.2] | +0.6 pp [-3.4, +8.0] | 81.2% (13/16) [57.0, 93.4] |
+| `cnn_28_aug` (air-style augmentation) | 93.0% [92.7, 93.3] | 95.6% (86/90) [89.1, 98.3] | -2.6 pp [-5.3, +3.9] | 68.8% (11/16) [44.4, 85.8] |
+
+Gap CI = QD point estimate minus the air Wilson interval (the QD CI is +-0.3 pp and negligible next to the air one). Top-3 on air test: 97.8% for both. Mean p(true) on air test: 0.902 vs 0.908.
+
+### Smoothing (baseline `cnn_28`, top-1; `none` selected on dev, so test rows are report-only)
+| Filter | Dev (n=16) | Test (n=90) | Test preds changed vs none |
+|---|---|---|---|
+| none | 81.2% | 92.2% | 0/90 |
+| oe_display (display One Euro) | 75.0% | 93.3% | 3/90 |
+| oe_strong | 56.2% | 93.3% | 4/90 |
+| oe_xstrong | 6.2% | 43.3% | 47/90 |
+| ma5 (moving average, 5 pts) | 68.8% | 92.2% | 4/90 |
+| gauss128 | 62.5% | 90.0% | 6/90 |
+
+Full grid (ma3/ma9, gauss64/256) in `results/day4_air_summary_cnn_28.md`. Mild filters (oe_display, ma3, gauss64) change 0-4 of 90 predictions with mixed sign; stronger ones erase real corners and cost accuracy (oe_xstrong collapses to 43%). The augmented model behaves the same way (none selected on dev too). Smoothing does not help here.
+
+### Air vs Quick, Draw! stroke statistics (`scripts/air_stats.py`, median)
+| Metric | air dev (n=16) | QD train sample (n=1500) | air test, reference only (n=90) |
+|---|---|---|---|
+| Jitter RMS, simplified (0-255 units) | 0.44 | 0.30 | 0.51 |
+| Strokes per drawing | 1.5 | 3 | 2 |
+| Points per stroke, simplified | 19.8 | 11.4 | 23.8 |
+| Ink length, simplified | 617 | 913 | 1073 |
+| Aspect ratio w/h | 1.52 | 1.13 | 1.13 |
+| Stroke ends turning > 45 deg (hooks) | 34.8% | 8.1% | 48.8% |
+
+Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer strokes and far more hooked stroke ends (pen up/down lag) than QD. Test-set reference numbers moved when the set grew from 27 to 90 drawings: jitter 0.54 -> 0.51, strokes 2.0 [1,3] -> 2.0 [1,4], points/stroke 25.5 -> 23.8, ink 1075 -> 1073, aspect 1.27 -> 1.13, hooks > 45 deg 48.0% -> 48.8%. Same picture; the dev set (truncated rounds) has less ink and a wider aspect than test, a hint that dev is not representative of the test drawings. Magnitudes were NOT re-tuned to these (test stays report only).
+
+### Augmentation design (`airdraw/augment.py`, `configs/augment.json`, `models/cnn_28_aug.pt`)
+- **Where:** on the strokes, BEFORE `simplify_like_quickdraw`, then the unchanged shared rasterizer. Noise is added in the "raw" domain and shaped by RDP exactly as real fingertip noise is: jitter under ~2 units is flattened by RDP, larger jitter survives as extra corners. Augmenting after simplification or on the 28x28 image would skip that interaction and teach a noise distribution the test data never shows.
+- **Components** (per drawing, ranges sampled uniformly): global affine (p 0.8: rotation +-10 deg, scale 0.85-1.15 per axis, shear 0.15); tiny-stroke drop (p 0.05); pen-up-lag connector segment between strokes (p 0.25); end hooks (p 0.4, 3-12 units, up to 60 deg) and end trims (p 0.1); resample at camera-like frame spacing 4-10 units; low-frequency wobble (p 0.7, amplitude 0.5-3, scale 25-70 units); per-point jitter (p 0.9, sigma 0.3-1.0).
+- **Magnitudes from dev stats only** (`results/day4_air_stats.md`): jitter 0.44 vs 0.30, frame spacing from the 9.6-unit raw step, hook rate 35% vs 8%. Examples: `results/day4_augment_examples.png`. Not modelled: the wider air aspect ratio (scale range is shared by x and y).
+- **Cost:** training ~35 min vs ~22 min; inference cost identical (same CNN).
+
+### Paired comparison, filter none
+| | aug correct | aug wrong |
+|---|---|---|
+| **Air test (n=90)**: baseline correct | 83 | 0 |
+| baseline wrong | 3 | 4 |
+| **Air dev (n=16)**: baseline correct | 11 | 2 |
+| baseline wrong | 0 | 3 |
+
+- **Test:** 3 discordant, all in favour of aug (duck -> bird 0.81 fixed to duck 0.55; eye -> moon 0.60 fixed to eye 0.41; mug -> cup 0.48 fixed to mug 0.47). Exact McNemar p = 0.25, not significant (3-0 is the most extreme split three discordant pairs allow, and it still cannot reach p < 0.05). Mean p(true) +0.006, bootstrap 95% CI [-0.008, +0.021].
+- **Dev:** 2 discordant, both in favour of baseline (bird -> star 0.43, tree -> lightning 0.45), McNemar p = 0.50. Mean p(true) -0.046, CI [-0.115, +0.028].
+- The three test fixes are at p(true) 0.41-0.55: marginal flips, not confident wins.
+
+### Error analysis (air test, filter none)
+- **Baseline (7 errors):** duck -> bird x2, mug -> cup, and 4 singletons (car -> cloud, cup -> ladder, eye -> moon, mug -> fish). **Aug (4 errors):** car -> ice cream, cup -> ladder, duck -> bird, mug -> bird.
+- 6/7 baseline and 4/4 aug errors have a true class inside the confusable pairs (cat/dog, cup/mug, apple/pear, car/van, bird/duck; 30/90 of the test set), concentrated in cup, mug, duck and car. But only 3/7 (baseline) and 1/4 (aug) are the partner-class confusion itself; the rest scatter (cup -> ladder, mug -> fish, car -> cloud).
+- Per class, air accuracy loosely tracks QD difficulty (correlation of per-class air top-1 with QD per-class test accuracy: 0.56 baseline, 0.61 aug). The weakest QD classes (bird 72%, cup 72%, mug 79%) include two of the air error classes, though air bird was 3/3. With n=3 per class these are anecdotes. Detail: `results/day4_paired_test.md`.
+
+### Interpretation (honest)
+- **The air-vs-screen gap on this player's deliberate drawings is about 0 pp** (+0.6 baseline, -2.6 aug; both CIs span 0 and are wide, roughly -5 to +8 pp). The claim is "no measurable gap at n=90"; a gap of a few pp cannot be ruled out.
+- **Smoothing does not help and stays display-only.** Fingertip points are already sparse (about 5 units per frame) and RDP (eps 2) removes most jitter; filters mostly round real corners. No filter beat none on dev, and on test mild ones moved 0-4 predictions with mixed sign.
+- **Augmentation: +3.3 pp on test (86 vs 83 of 90), McNemar p = 0.25, not significant**; three marginal flips. Dev goes the other way (-12.5 pp, 2 drawings, p = 0.5, n=16 truncated). Honest summary: no evidence either way. QD accuracy is unchanged (93.0 vs 92.8, within CI), so there is no cost on screen drawings.
+- **Decision for the live app: `cnn_28_aug.pt` is the default.** On the 90 clean test drawings it has zero regressions (0 baseline-only wins), equal QD accuracy, identical latency, and its training distribution matches the measured air stats. The dev result is the counter-evidence, but it is 2 drawings on 16 truncated, player-adapted rounds. `cnn_28.pt` stays selectable via `--model`. The Day 5 truncation replay will compare both on frozen partial drawings (the situation dev represents); if aug is worse there, switch back.
+- **Caveats:** one player; test drawings were made deliberately for the test set (cleaner than hurried live drawings); the first 27 test drawings existed before the augmentation magnitudes were set (the magnitudes come from dev stats only, but the order of events is on record); 3 per class; CIs wide.
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
@@ -311,3 +379,5 @@ The 3 rounds without an AI win:
 5. **Day 3: camera-limited again (15.6 fps), so the FPS cost of the classifier and the threaded-vs-sync question could not be measured.** All four runs sit at a 64 ms camera period. Needs a fixed-exposure (30 fps) run before Day 6 conclusions.
 6. **Day 3: hand_tracking median rose ~2.4 ms (19.6 -> 22.0) and p95 ~6 ms with the classifier on, on every frame.** Cause unconfirmed (thread contention?); to test with `--threads 1`.
 7. **Day 3: the AI can be confidently wrong** (cloud -> umbrella at p = 0.98, eyeglasses -> moon at 0.79), and round-based "% of drawing at first correct" is censored by the lock, so early-guess must be measured by replaying frozen drawings (Day 5).
+8. **Day 4: the first air test set (27 drawings) was at ceiling and could not measure anything** (92%+ with CIs of about +-10 pp); it was grown to 90 (3 per class) to get any resolution, and even then the gap CI is about +-6 pp. The extra drawings were made after seeing the set was too easy, but not tuned on.
+9. **Day 4: the dev set (16 truncated live-round drawings) was too small to select anything.** Differences of 1-2 drawings drove every dev conclusion, and dev disagrees with test on the augmented model (68.8% vs 95.6%). Dev is also biased (the player adapts to live guesses; drawings stop at lock). Filter choice (none) was clear only because stronger filters were clearly worse; the augmentation verdict is not significant either way (McNemar p = 0.25 on test).

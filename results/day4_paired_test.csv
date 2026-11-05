@@ -1,0 +1,6 @@
+set,file,word,base_top1,base_p,base_ptrue,aug_top1,aug_p,aug_ptrue,winner
+air_test,duck.ndjson#0,duck,bird,0.80646,0.16361,duck,0.55065,0.55065,aug
+air_test,eye.ndjson#2,eye,moon,0.6015,0.23768,eye,0.40632,0.40632,aug
+air_test,mug.ndjson#1,mug,cup,0.47506,0.39688,mug,0.46846,0.46846,aug
+air_dev,bird.ndjson,bird,bird,0.53232,0.53232,star,0.42504,0.29435,baseline
+air_dev,tree.ndjson,tree,tree,0.51775,0.51775,lightning,0.44744,0.27544,baseline

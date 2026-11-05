@@ -5,6 +5,8 @@ class deterministically by a hash of key_id (6000 train / 1000 val / 1000 test),
 the same code path air drawings will use, and caches to data/quickdraw/cache_<size>.npz.
 
 Usage: .venv\\Scripts\\python.exe build_dataset.py [--size 28] [--limit-per-class N] [--workers 16]
+Day 4: .venv\\Scripts\\python.exe build_dataset.py --stroke-cache   (train-split strokes for augmentation,
+       aligned by key_id with the existing cache; train_cnn.py --augment builds it on demand too)
 """
 import argparse
 import hashlib
@@ -76,6 +78,48 @@ def save_samples(images, labels, split, names, out: Path, per_class=8, seed=0):
     plt.close(fig)
 
 
+def stroke_cache_path(cache_path: Path, split_name: str = "train") -> Path:
+    cache_path = Path(cache_path)
+    return cache_path.with_name(f"strokes_{split_name}_{cache_path.stem}.npz")
+
+
+def build_stroke_cache(cache_path: Path, data_dir: Path = DATA, split_name: str = "train",
+                       out: Path | None = None) -> Path:
+    """Day 4: cache the normalized STROKES of one split, aligned 1:1 with the raster cache.
+
+    Train-time augmentation needs strokes, but cache_<size>.npz only stores rasters + key_ids. Instead
+    of re-deriving the split (which depends on the exact records present), we look up each cached
+    key_id in the ndjson files, so the split is by construction IDENTICAL to Day 2. Output order =
+    the order of that split's rows in the raster cache; `cache_index` stores those row numbers.
+    The raster cache itself is not modified.
+    """
+    from airdraw.augment import StrokeStore
+
+    z = np.load(cache_path)
+    names = [str(n) for n in z["class_names"]]
+    si = [str(s) for s in z["split_names"]].index(split_name)
+    rows = np.where(z["split"] == si)[0]
+    labels, key_ids = z["labels"][rows], z["key_ids"][rows]
+    t0 = time.perf_counter()
+    found: dict[tuple[int, str], list] = {}
+    for ci, name in enumerate(names):
+        need = set(key_ids[labels == ci].tolist())
+        for r in load_ndjson(ndjson_path(name, Path(data_dir))):
+            k = str(r["key_id"])
+            if k in need:
+                found[(ci, k)] = r["drawing"]
+    missing = [(int(c), str(k)) for c, k in zip(labels, key_ids) if (int(c), str(k)) not in found]
+    if missing:
+        raise RuntimeError(f"{len(missing)} cached key_ids not found in ndjson (e.g. {missing[:3]})")
+    store = StrokeStore.pack(prepare({"drawing": found[(int(c), str(k))]}, "quickdraw")
+                             for c, k in zip(labels, key_ids))
+    out = Path(out) if out else stroke_cache_path(cache_path, split_name)
+    store.save(out, cache_index=rows, labels=labels, key_ids=key_ids, split_name=split_name)
+    print(f"stroke cache: {len(store)} {split_name} drawings, {len(store.coords)} points -> {out} "
+          f"({out.stat().st_size / 1e6:.1f} MB, {time.perf_counter() - t0:.1f}s)")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=int, default=28)
@@ -89,7 +133,14 @@ def main():
     ap.add_argument("--data-dir", default=str(DATA))
     ap.add_argument("--out", default=None)
     ap.add_argument("--samples", default=str(ROOT / "results" / "day2_samples.png"))
+    ap.add_argument("--stroke-cache", action="store_true",
+                    help="Day 4: only build strokes_train_<cache>.npz from an EXISTING raster cache (no re-rasterizing)")
     args = ap.parse_args()
+
+    if args.stroke_cache:
+        cache = Path(args.out) if args.out else Path(args.data_dir) / f"cache_{args.size}.npz"
+        build_stroke_cache(cache, Path(args.data_dir))
+        return
 
     names = read_categories(Path(args.categories))
     n_tr, n_va, n_te = args.n_train, args.n_val, args.n_test

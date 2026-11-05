@@ -108,7 +108,8 @@ def main():
     ap.add_argument("--hold-frames", type=int, default=0,
                     help="bridge hand dropouts of up to N frames by reusing the last gesture "
                          "(no stroke points are added for held frames); 0 = off")
-    ap.add_argument("--model", type=Path, default=Path("models/cnn_28.pt"), help="Day 2 CNN checkpoint")
+    ap.add_argument("--model", type=Path, default=Path("models/cnn_28_aug.pt"),
+                    help="CNN checkpoint (default: Day 4 augmented model; Day 2 baseline is models/cnn_28.pt)")
     ap.add_argument("--no-classifier", action="store_true", help="no live guesses and no rounds")
     ap.add_argument("--threshold", type=float, default=0.5,
                     help="AI wins when the target is its top-1 guess with p >= this ...")
