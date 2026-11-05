@@ -1,0 +1,240 @@
+{
+  "model": "DoodleGRU",
+  "classes": 30,
+  "params": 199646,
+  "arch": {
+    "name": "DoodleGRU",
+    "num_classes": 30,
+    "n_features": 5,
+    "conv_channels": 64,
+    "kernel": 5,
+    "hidden": 128,
+    "layers": 2,
+    "dropout": 0.3,
+    "rnn_dropout": 0.1
+  },
+  "seq": {
+    "encoding": "dx,dy,new_stroke,x,y (/255; new_stroke=1 on first point of each stroke)",
+    "max_len": 100,
+    "n_features": 5,
+    "scale": 255.0,
+    "truncate": "keep first max_len points"
+  },
+  "train_n": 180000,
+  "val_n": 30000,
+  "test_n": 30000,
+  "split_verification": {
+    "train": {
+      "n": 180000,
+      "rows_match": true,
+      "key_ids_match": true,
+      "labels_match": true,
+      "raster_bitexact_checked": 256,
+      "first_key_ids": [
+        "5438239517179904",
+        "5613447809073152",
+        "6744132221403136"
+      ],
+      "stroke_cache": "data\\quickdraw\\strokes_train_cache_28.npz"
+    },
+    "val": {
+      "n": 30000,
+      "rows_match": true,
+      "key_ids_match": true,
+      "labels_match": true,
+      "raster_bitexact_checked": 256,
+      "first_key_ids": [
+        "4901566521802752",
+        "6547057982570496",
+        "5684382897537024"
+      ],
+      "stroke_cache": "data\\quickdraw\\strokes_val_cache_28.npz"
+    },
+    "test": {
+      "n": 30000,
+      "rows_match": true,
+      "key_ids_match": true,
+      "labels_match": true,
+      "raster_bitexact_checked": 256,
+      "first_key_ids": [
+        "5141711820947456",
+        "6450959049818112",
+        "5186625933934592"
+      ],
+      "stroke_cache": "data\\quickdraw\\strokes_test_cache_28.npz"
+    }
+  },
+  "data": {
+    "train": {
+      "n": 180000,
+      "points_median": 35.0,
+      "points_p99": 98.0,
+      "truncated_frac": 0.008722222222222221,
+      "strokes_median": 3.0
+    },
+    "val": {
+      "n": 30000,
+      "points_median": 36.0,
+      "points_p99": 97.0,
+      "truncated_frac": 0.008466666666666667,
+      "strokes_median": 3.0
+    },
+    "test": {
+      "n": 30000,
+      "points_median": 36.0,
+      "points_p99": 99.0,
+      "truncated_frac": 0.0095,
+      "strokes_median": 3.0
+    }
+  },
+  "checkpoint": "C:\\Users\\mathi\\Documents\\_Projects\\air-pictionary\\models\\rnn_seq.pt",
+  "epochs_run": 6,
+  "best_epoch": 6,
+  "val_top1": 0.9111,
+  "val_top3": 0.9848,
+  "test_top1": 0.9132,
+  "test_top3": 0.9858,
+  "train_seconds": 2434.9,
+  "seconds_per_epoch": 405.8,
+  "latency_cpu": {
+    "median_len": {
+      "threads": 16,
+      "seq_len": 36,
+      "batch1_median_ms": 9.5317,
+      "batch1_p95_ms": 12.2099,
+      "batch256_seqs_per_s": 3886.8
+    },
+    "max_len": {
+      "threads": 16,
+      "seq_len": 100,
+      "batch1_median_ms": 22.3359,
+      "batch1_p95_ms": 28.1651,
+      "batch256_seqs_per_s": 1388.7
+    }
+  },
+  "latency_cpu_1thread": {
+    "median_len": {
+      "threads": 1,
+      "seq_len": 36,
+      "batch1_median_ms": 7.4745,
+      "batch1_p95_ms": 8.7677,
+      "batch256_seqs_per_s": 1681.7
+    },
+    "max_len": {
+      "threads": 1,
+      "seq_len": 100,
+      "batch1_median_ms": 19.1952,
+      "batch1_p95_ms": 21.7005,
+      "batch256_seqs_per_s": 583.1
+    }
+  },
+  "latency_note": "model forward only, batch 1, no packing, random input of the given length; 50 warm-up + 500 timed calls (same protocol as train_cnn.py)",
+  "per_class_test_acc": {
+    "sun": 0.972,
+    "house": 0.972,
+    "tree": 0.951,
+    "fish": 0.924,
+    "star": 0.981,
+    "moon": 0.94,
+    "cloud": 0.942,
+    "lightning": 0.956,
+    "umbrella": 0.96,
+    "smiley face": 0.971,
+    "eye": 0.968,
+    "key": 0.896,
+    "ladder": 0.993,
+    "envelope": 0.985,
+    "snowman": 0.972,
+    "ice cream": 0.965,
+    "cat": 0.888,
+    "dog": 0.818,
+    "cup": 0.679,
+    "mug": 0.803,
+    "apple": 0.943,
+    "pear": 0.916,
+    "car": 0.911,
+    "van": 0.868,
+    "bird": 0.672,
+    "duck": 0.785,
+    "hat": 0.94,
+    "eyeglasses": 0.935,
+    "moustache": 0.926,
+    "crown": 0.965
+  },
+  "top_confused_pairs": [
+    {
+      "a": "cup",
+      "b": "mug",
+      "a_as_b": 0.273,
+      "b_as_a": 0.177,
+      "sum": 0.45
+    },
+    {
+      "a": "bird",
+      "b": "duck",
+      "a_as_b": 0.204,
+      "b_as_a": 0.159,
+      "sum": 0.363
+    },
+    {
+      "a": "car",
+      "b": "van",
+      "a_as_b": 0.063,
+      "b_as_a": 0.105,
+      "sum": 0.168
+    },
+    {
+      "a": "cat",
+      "b": "dog",
+      "a_as_b": 0.076,
+      "b_as_a": 0.056,
+      "sum": 0.132
+    },
+    {
+      "a": "apple",
+      "b": "pear",
+      "a_as_b": 0.031,
+      "b_as_a": 0.045,
+      "sum": 0.076
+    },
+    {
+      "a": "dog",
+      "b": "bird",
+      "a_as_b": 0.032,
+      "b_as_a": 0.031,
+      "sum": 0.063
+    },
+    {
+      "a": "dog",
+      "b": "duck",
+      "a_as_b": 0.029,
+      "b_as_a": 0.02,
+      "sum": 0.049
+    },
+    {
+      "a": "bird",
+      "b": "moustache",
+      "a_as_b": 0.026,
+      "b_as_a": 0.008,
+      "sum": 0.034
+    },
+    {
+      "a": "key",
+      "b": "dog",
+      "a_as_b": 0.022,
+      "b_as_a": 0.009,
+      "sum": 0.031
+    },
+    {
+      "a": "eyeglasses",
+      "b": "moustache",
+      "a_as_b": 0.016,
+      "b_as_a": 0.011,
+      "sum": 0.027
+    }
+  ],
+  "optimizer": "AdamW wd=0.0001, OneCycle max_lr=0.003 pct_start 0.2, batch 256, grad clip 1.0, length-bucketed batches",
+  "loss": "cross-entropy on the last valid state of full drawings (no intermediate-step loss)",
+  "limit_per_class": null,
+  "max_batches": null
+}

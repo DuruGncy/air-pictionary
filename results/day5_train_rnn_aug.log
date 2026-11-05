@@ -1,0 +1,66 @@
+train: 180000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['5438239517179904', '5613447809073152', '6744132221403136']); using 180000, points median 35, p99 98, truncated at 100: 0.87%
+val: 30000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['4901566521802752', '6547057982570496', '5684382897537024']); using 30000, points median 36, p99 97, truncated at 100: 0.85%
+test: 30000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['5141711820947456', '6450959049818112', '5186625933934592']); using 30000, points median 36, p99 99, truncated at 100: 0.95%
+data ready in 25.5s
+augment p=1.0  workers=8  train threads=8
+  {'p_affine': 0.8, 'rotate_deg': 10.0, 'scale_range': [0.85, 1.15], 'shear': 0.15, 'p_drop': 0.05, 'drop_max_len': 15.0, 'p_connect': 0.25, 'connect_frac': [0.3, 1.0], 'p_hook': 0.4, 'hook_len': [3.0, 12.0], 'hook_angle_deg': 60.0, 'p_trim': 0.1, 'trim_len': [2.0, 10.0], 'frame_spacing': [4.0, 10.0], 'p_wobble': 0.7, 'wobble_amp': [0.5, 3.0], 'wobble_scale': [25.0, 70.0], 'p_jitter': 0.9, 'jitter_sigma': [0.3, 1.0], 'rdp_epsilon': 2.0}
+DoodleGRU params: 199,646  arch {'name': 'DoodleGRU', 'num_classes': 30, 'n_features': 5, 'conv_channels': 64, 'kernel': 5, 'hidden': 128, 'layers': 2, 'dropout': 0.3, 'rnn_dropout': 0.1}
+epoch  1  train 2.4645  val 1.2118  val acc 0.6320  top3 0.8509  656.8s (180000 samples, 276/s, mean len 41.4, pad 43.0%)  aug 180000 (fail 0, pts 41.8, trunc 1.2%), waited on data 43.2s
+epoch  2  train 0.8602  val 0.5148  val acc 0.8342  top3 0.9555  603.6s (180000 samples, 301/s, mean len 41.4, pad 42.6%)  aug 180000 (fail 0, pts 41.8, trunc 1.1%), waited on data 2.6s
+epoch  3  train 0.5196  val 0.3824  val acc 0.8755  top3 0.9717  614.3s (180000 samples, 296/s, mean len 41.5, pad 42.5%)  aug 180000 (fail 0, pts 41.8, trunc 1.1%), waited on data 3.2s
+epoch  4  train 0.3900  val 0.2944  val acc 0.9016  top3 0.9818  639.9s (180000 samples, 284/s, mean len 41.4, pad 42.9%)  aug 180000 (fail 0, pts 41.8, trunc 1.1%), waited on data 2.1s
+epoch  5  train 0.3218  val 0.2614  val acc 0.9112  top3 0.9848  644.5s (180000 samples, 282/s, mean len 41.4, pad 42.8%)  aug 180000 (fail 0, pts 41.8, trunc 1.1%), waited on data 3.3s
+epoch  6  train 0.2882  val 0.2573  val acc 0.9128  top3 0.9852  646.2s (180000 samples, 281/s, mean len 41.4, pad 42.5%)  aug 180000 (fail 0, pts 41.8, trunc 1.1%), waited on data 3.0s
+
+best epoch 6/6  train 3805s (634.2s/epoch)
+val  top-1 0.9128  top-3 0.9852
+test top-1 0.9115  top-3 0.9854
+latency default (16 thr, T=36): batch1 median 9.1331 ms, p95 13.3171 ms, batch256 3866.7 seq/s
+latency default (16 thr, T=100): batch1 median 21.7133 ms, p95 27.8192 ms, batch256 1324.9 seq/s
+latency 1 thread (1 thr, T=36): batch1 median 4.8612 ms, p95 7.227 ms, batch256 1916.3 seq/s
+latency 1 thread (1 thr, T=100): batch1 median 12.55 ms, p95 15.969 ms, batch256 669.2 seq/s
+
+Top-10 confused pairs (row-normalized test confusion):
+  cup <-> mug: cup->mug 0.258, mug->cup 0.180
+  bird <-> duck: bird->duck 0.198, duck->bird 0.188
+  car <-> van: car->van 0.091, van->car 0.108
+  cat <-> dog: cat->dog 0.054, dog->cat 0.078
+  dog <-> bird: dog->bird 0.053, bird->dog 0.033
+  apple <-> pear: apple->pear 0.031, pear->apple 0.044
+  bird <-> moustache: bird->moustache 0.028, moustache->bird 0.014
+  dog <-> duck: dog->duck 0.018, duck->dog 0.021
+  moon <-> smiley face: moon->smiley face 0.016, smiley face->moon 0.014
+  key <-> dog: key->dog 0.019, dog->key 0.008
+
+| class | test acc |
+|---|---|
+| bird | 0.665 |
+| cup | 0.691 |
+| duck | 0.742 |
+| dog | 0.777 |
+| mug | 0.801 |
+| van | 0.874 |
+| car | 0.889 |
+| cat | 0.900 |
+| key | 0.901 |
+| pear | 0.918 |
+| moustache | 0.918 |
+| fish | 0.930 |
+| moon | 0.932 |
+| cloud | 0.936 |
+| eyeglasses | 0.941 |
+| apple | 0.942 |
+| lightning | 0.946 |
+| hat | 0.954 |
+| tree | 0.960 |
+| umbrella | 0.963 |
+| smiley face | 0.967 |
+| ice cream | 0.969 |
+| snowman | 0.970 |
+| eye | 0.971 |
+| crown | 0.973 |
+| house | 0.974 |
+| sun | 0.980 |
+| star | 0.980 |
+| envelope | 0.986 |
+| ladder | 0.995 |

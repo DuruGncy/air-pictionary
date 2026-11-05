@@ -30,8 +30,9 @@ import torch
 
 from airdraw.classifier import preprocess
 from airdraw.filters import smooth_strokes
-from airdraw.models import load_cnn
-from airdraw.strokes import load_ndjson
+from airdraw.models import load_model
+from airdraw.seq import encode
+from airdraw.strokes import load_ndjson, prepare
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
@@ -86,6 +87,44 @@ def predict(model, x: np.ndarray, bs: int = 1024) -> np.ndarray:
     return np.concatenate(probs)
 
 
+@torch.inference_mode()
+def predict_seq(model, drawings, max_len) -> np.ndarray:
+    """Day 5 GRU: list of RAW air drawings -> softmax probs (N, C), same path as LiveClassifier (batch 1)."""
+    probs = []
+    for d in drawings:
+        x = encode(prepare(d, "air"), max_len=max_len)
+        if len(x) == 0:  # no points: uniform (cannot happen for saved drawings)
+            probs.append(np.full(model.arch["num_classes"], 1.0 / model.arch["num_classes"], np.float32))
+            continue
+        probs.append(torch.softmax(model(torch.from_numpy(x)[None]), dim=1)[0].numpy())
+    return np.stack(probs)
+
+
+@torch.inference_mode()
+def eval_qd_test_seq(model, cache: Path, max_len) -> dict:
+    """Day 5 GRU: QD test split from strokes_test_<cache>.npz (verified 1:1 with the raster cache by train_rnn.py)."""
+    from airdraw.augment import StrokeStore
+    from build_dataset import stroke_cache_path
+    store, z = StrokeStore.load(stroke_cache_path(cache, "test"))
+    rc = np.load(cache)
+    assert np.array_equal(z["cache_index"], np.where(rc["split"] == 2)[0]), "stroke cache != raster test split"
+    y = z["labels"].astype(np.int64)
+    seqs = [encode(store.get(i), max_len=max_len) for i in range(len(store))]
+    lens = np.array([len(q) for q in seqs])
+    p = np.zeros((len(y), model.arch["num_classes"]), np.float32)
+    order = np.argsort(lens, kind="stable")
+    for i in range(0, len(order), 1024):
+        idx = order[i:i + 1024]
+        L = lens[idx]
+        x = np.zeros((len(idx), L.max(), seqs[0].shape[1]), np.float32)
+        for k, j in enumerate(idx):
+            x[k, :L[k]] = seqs[j]
+        p[idx] = torch.softmax(model(torch.from_numpy(x), torch.from_numpy(L)), dim=1).numpy()
+    rank = (p > p[np.arange(len(y)), y][:, None]).sum(1)
+    return {"n": len(y), "top1_k": int((rank == 0).sum()), "top3_k": int((rank < 3).sum()),
+            "p_true": float(p[np.arange(len(y)), y].mean())}
+
+
 def eval_qd_test(model, cache: Path) -> dict:
     """Same as train_cnn.evaluate on the test split (uint8 / 255, top-k on logits == top-k on softmax)."""
     z = np.load(cache)
@@ -98,13 +137,16 @@ def eval_qd_test(model, cache: Path) -> dict:
             "p_true": float(p[np.arange(len(y)), y].mean())}
 
 
-def eval_air_set(model, recs, size, class_names, preset_names, set_name):
+def eval_air_set(model, recs, size, class_names, preset_names, set_name, seq_max_len=None):
     rows, imgs_none = [], None
     cidx = {c: i for i, c in enumerate(class_names)}
     for fname in preset_names:
         method, params = PRESETS[fname]
         imgs = np.stack([preprocess(smooth_strokes(r["drawing"], method, **params), size) for r in recs])
-        p = predict(model, imgs)
+        if seq_max_len is None:
+            p = predict(model, imgs)
+        else:  # GRU: the rasters above are only used for the raster-MAD column
+            p = predict_seq(model, [smooth_strokes(r["drawing"], method, **params) for r in recs], seq_max_len)
         if fname == "none":
             imgs_none, pred_none = imgs, p.argmax(1)
         for i, r in enumerate(recs):
@@ -173,13 +215,15 @@ def main():
     tag = args.tag or Path(args.model).stem
     RESULTS.mkdir(exist_ok=True)
 
-    model, class_names, size = load_cnn(args.model)
-    class_names = list(class_names)
+    model, class_names, ckpt = load_model(args.model)
+    arch = ckpt["arch"]["name"]
+    seq_max_len = ckpt["seq"]["max_len"] if arch == "DoodleGRU" else None
+    size = ckpt.get("size", 28)  # GRU: 28 = the raster cache that defines the split (and the MAD column)
     cache = Path(args.cache) if args.cache else ROOT / "data" / "quickdraw" / f"cache_{size}.npz"
     print(f"model {args.model}  size {size}  classes {len(class_names)}  tag {tag}")
 
     t = time.perf_counter()
-    qd = eval_qd_test(model, cache)
+    qd = eval_qd_test(model, cache) if seq_max_len is None else eval_qd_test_seq(model, cache, seq_max_len)
     qd_top1 = qd["top1_k"] / qd["n"]
     print(f"QD test: n {qd['n']}  top-1 {pct(qd_top1)}  top-3 {pct(qd['top3_k'] / qd['n'])}  "
           f"mean p(true) {qd['p_true']:.3f}  ({time.perf_counter() - t:.1f}s)")
@@ -192,7 +236,7 @@ def main():
     rows = []
     for set_name, recs in sets:
         t = time.perf_counter()
-        rows += eval_air_set(model, recs, size, class_names, filters, set_name)
+        rows += eval_air_set(model, recs, size, class_names, filters, set_name, seq_max_len)
         print(f"{set_name}: {len(recs)} drawings x {len(filters)} filters ({time.perf_counter() - t:.1f}s)")
 
     summ = {s: [summarize(rows, s, f, qd_top1) for f in filters] for s, _ in sets}

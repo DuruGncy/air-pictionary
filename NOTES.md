@@ -371,6 +371,100 @@ Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer st
 - **Decision for the live app: `cnn_28_aug.pt` is the default.** On the 90 clean test drawings it has zero regressions (0 baseline-only wins), equal QD accuracy, identical latency, and its training distribution matches the measured air stats. The dev result is the counter-evidence, but it is 2 drawings on 16 truncated, player-adapted rounds. `cnn_28.pt` stays selectable via `--model`. The Day 5 truncation replay will compare both on frozen partial drawings (the situation dev represents); if aug is worse there, switch back.
 - **Caveats:** one player; test drawings were made deliberately for the test set (cleaner than hurried live drawings); the first 27 test drawings existed before the augmentation magnitudes were set (the magnitudes come from dev stats only, but the order of events is on record); 3 per class; CIs wide.
 
+## Day 5: stroke model, early-guess comparison, voice race
+
+### Stroke-sequence model (GRU, `airdraw/seq.py`, `train_rnn.py`)
+- **Input:** the SAME `prepare()` output as the CNN (aligned, scaled to 0-255, 1 px resample, RDP eps 2), encoded per point as `[dx, dy, new_stroke, x, y]` (all /255). The first point of the drawing carries the pen flag too, so a prefix of a drawing encodes exactly like a shorter drawing. Capped at 100 points (keep the first 100), which covers 99% of Quick, Draw! (p99 = 97-99 points; 0.85-0.95% of drawings truncated; median 35-36 points, 3 strokes).
+- **Architecture:** causal 2x Conv1d (64 ch, kernel 5) + 2-layer GRU (hidden 128) + dropout 0.3 + linear. 199,646 params vs the CNN's 127,486. Loss on the last valid state of the full drawing only. AdamW wd 1e-4, OneCycle max lr 3e-3, batch 256, length-bucketed batches, 6 epochs (best epoch = last).
+- **Same data:** the Day 2 split (180k / 30k / 30k) was verified bit-exactly: row order, key_ids and labels match; 256 rasters per split are bit-identical.
+- **Training cost:** 406 s/epoch clean (2435 s total), 634 s/epoch with augmentation (3805 s).
+- Raw: `results/day5_rnn_metrics.json`, `results/day5_rnn_metrics_aug.json`, `results/day5_train_rnn*.log`.
+
+### Air-vs-screen for both model types (filter none)
+| Model | QD test top-1 / top-3 (n=30000) | Air test top-1 (n=90) [95% CI] | Air test top-3 | Gap QD - air | Batch-1 median, 16 threads |
+|---|---|---|---|---|---|
+| `cnn_28` | 92.8% / 98.9% | 92.2% (83/90) [84.8, 96.2] | 97.8% | +0.6 pp | 1.37 ms |
+| `cnn_28_aug` | 93.0% / 98.9% | 95.6% (86/90) [89.1, 98.3] | 97.8% | -2.6 pp | 1.79 ms |
+| `rnn_seq` | 91.3% / 98.6% | 67.8% (61/90) [57.6, 76.5] | 93.3% | +23.5 pp | 9.53 ms (36 pts), 22.3 ms (100 pts) |
+| `rnn_seq_aug` | 91.1% / 98.5% | 84.4% (76/90) [75.6, 90.5] | 96.7% | +6.7 pp | 9.13 ms (36 pts), 21.7 ms (100 pts) |
+
+Latency is the model forward only (50 warm-up + 500 timed calls, no packing, random input of the stated length). 1 thread: GRU aug 4.9 ms (36 pts) / 12.6 ms (100 pts), CNN aug 2.2 ms. Gap CI = QD point estimate minus the air Wilson interval. Raw: `results/day4_air_summary_{cnn_28,cnn_28_aug,rnn_seq,rnn_seq_aug}.md`.
+
+**Paired, air test (`results/day5_gru_paired.md`):**
+| Comparison | Discordant | Exact McNemar | Mean p(true) diff [bootstrap 95% CI] |
+|---|---|---|---|
+| `rnn_seq` vs `rnn_seq_aug` | 19 fixed by aug, 4 broken | p = 0.0026 | +0.150 [+0.087, +0.215] |
+| `cnn_28_aug` vs `rnn_seq_aug` | 12 CNN-only, 2 GRU-only | p = 0.013 | -0.130 for GRU [-0.192, -0.074] |
+| `cnn_28_aug` vs `rnn_seq` | 27 CNN-only, 2 GRU-only | p < 0.0001 | -0.280 for GRU [-0.362, -0.199] |
+
+**Smoothing (report-only on test; `none` selected on dev).** The clean GRU gains from it: ma3 / ma5 / gauss64 / gauss128 80.0%, oe_strong 81.1% (+12 to +13 pp over 67.8%), with 19-26 of 90 predictions changed. After augmentation the best filter (gauss128, 85.6%) is only +1.2 pp over none and oe_display is worse (81.1%): same pattern as the CNN. Smoothing patches a model that has not seen air data; augmentation makes it redundant.
+
+**Interpretation.**
+- The rasterizer is a built-in noise filter. Air strokes have about 2x the points per stroke, 1.5x the jitter and many more hooked stroke ends and joined strokes (Day 4 stats); a 28x28 image blurs these away, a point-sequence model reads each one directly. Result: the clean GRU loses 23.5 pp on air (CI roughly +15 to +34) while the CNN loses nothing measurable. Quick, Draw! accuracy is similar (91.3% vs 92.8%), so the gap is a domain-shift problem that the image representation hides, not a capacity problem.
+- Training the GRU with the same Day 4 augmentation (magnitudes set from dev stats, NOT retuned for the GRU) closes 72% of the gap (+23.5 to +6.7 pp; 61 to 76 of 90 correct; p = 0.0026) at no QD cost (91.3 vs 91.1%, within CI). The same augmentation gave the CNN only +3.3 pp (not significant), because the CNN had little to fix.
+- Even augmented, the GRU is behind the CNN (76 vs 86 of 90, p = 0.013) and about 5x slower at typical length (9.1 vs 1.8 ms).
+- **Caveat on dev rows:** the dev set grew from 16 to 22 drawings with the Day 5 rounds, so dev rows are NOT comparable between the GRU runs (and the CNN dev rows are n=16). The test set is the same 90 drawings for all four models.
+
+### Early-guess comparison (`eval_early.py`, `results/day5_early_summary.md`, plot `results/day5_early_curve.png`)
+**Protocol.** Raw prefixes of each drawing by points at 5% steps (20 steps), each prefix fully re-preprocessed through the model's live `classify()` like the running app (not a mask on the final raster). Air = frozen test set (n=90, primary axis = % of points; a drawing-time axis is also in the summary). QD reference: 50 per class (n=1500, seed 0) through the same live path; its top-1 at 100% agrees with the Day 2 rasters on 99.5% of drawings (8/1500 and 7/1500 differ). Sanity check: the 100% point reproduces Day 4 per drawing for all four models (0 top-1 mismatches, max |p(true) diff| 1e-5). f_stable = smallest prefix after which the prediction stays correct; "never" = wrong at 100%.
+
+| Model | Set | AUC top-1 | Top-1 @25 / 50 / 75 / 100% | Median f_stable | Stably correct by 25 / 50 / 75% |
+|---|---|---|---|---|---|
+| `cnn_28` | air (n=90) | 0.523 | 20.0 / 51.1 / 80.0 / 92.2% | 57% | 14 / 44 / 76% |
+| `cnn_28_aug` | air | 0.528 | 16.7 / 51.1 / 81.1 / 95.6% | 55% | 13 / 47 / 78% |
+| `rnn_seq` | air | 0.369 | 12.2 / 34.4 / 54.4 / 67.8% | 80% | 4 / 27 / 47% |
+| `rnn_seq_aug` | air | 0.437 | 11.1 / 43.3 / 66.7 / 84.4% | 60% | 8 / 38 / 66% |
+| `cnn_28` | QD (n=1500) | 0.528 | 18.9 / 49.2 / 83.9 / 93.3% | 55% | 11 / 42 / 79% |
+| `cnn_28_aug` | QD | 0.531 | 20.8 / 49.3 / 84.0 / 93.0% | 55% | 14 / 42 / 79% |
+| `rnn_seq` | QD | 0.467 | 10.3 / 39.7 / 78.6 / 92.0% | 60% | 6 / 35 / 75% |
+| `rnn_seq_aug` | QD | 0.461 | 11.5 / 39.9 / 79.3 / 90.5% | 60% | 7 / 35 / 76% |
+
+Median f_stable is over the drawings that end up stably correct only (air n = 83 / 86 / 61 / 76), so read it together with the last column.
+
+**Paired, air test, points axis (f_stable earlier / later, exact sign test; checkpoints by McNemar):**
+- `cnn_28` vs `cnn_28_aug`: 20 vs 22 earlier, 48 ties, p = 0.88. Augmentation does not change when the CNN gets it right.
+- `rnn_seq` vs `rnn_seq_aug`: aug earlier on 45, clean earlier on 19 (26 ties), p = 0.002.
+- `cnn_28_aug` vs `rnn_seq_aug`: CNN stable earlier on 62, GRU on 16 (12 ties), p < 0.001. At 75% drawn the CNN has 15 extra correct vs 2 (p = 0.002).
+
+**Conclusion.** The sequence model does NOT guess earlier. The hypothesis "a model that sees strokes in order recognises a drawing sooner" does not hold here, even on clean Quick, Draw! (median stable 60% vs 55%; AUC 0.46-0.47 vs 0.53). Both architectures need about half the drawing; on air the CNN is ahead at every checkpoint from 50% on. Candidate reasons (not tested): the GRU was trained on full drawings only (no intermediate-step loss), and a partial raster looks like a plausible smaller drawing to the CNN. "Confident wrong" (top-1 wrong with p >= 0.5 at some prefix) occurs on 80-89 of 90 air drawings for every model (CNN aug 80, GRU clean 89), mostly at 5-10% drawn when a single stroke looks like a line or circle; this is why the lock rule needs 3 consecutive classifications. Median lock (game rule) is at 50-55% of the points for the CNNs.
+
+### Voice guessing (`airdraw/speech.py`, `airdraw/matching.py`, `configs/synonyms.json`)
+**Design.** `sounddevice` microphone thread; own energy VAD (cuts an utterance at a pause); faster-whisper, int8, CPU, English, greedy decoding, `initial_prompt` listing the 30 categories. A `no_speech_prob > 0.6` rejection was added after a hum made the primed model hallucinate "the sun, the sun". The matcher maps a transcript to a category: plurals, synonyms (`configs/synonyms.json`), n-grams ("ice cream", "smiley face"), last mention wins, fuzzy matching only for words of >= 4/5 letters, confusable pairs (cup/mug, cat/dog, car/van, apple/pear, bird/duck) never mapped into each other, homophones not mapped. Tests: `tests/test_matching.py`, `tests/test_vad.py`.
+
+**STT benchmark on the user's real voice** (`scripts/bench_stt.py`, 38 recorded utterances, cpu_threads 2, beam 1, int8, no camera running; `results/day5_stt_bench.md`):
+| Model | Match acc | Raw acc | STT median / p95 (ms) | Load (ms) |
+|---|---|---|---|---|
+| `tiny.en` | 76.3% | 73.7% | 872 / 1096 | 2020 |
+| `base.en` | 68.4% | 65.8% | 1837 / 2253 | 1191 |
+| `small.en` | 65.8% | 63.2% | 7107 / 7613 | 3234 |
+
+Match acc = the matcher's category equals the expected word; raw acc = normalised transcript equals it. Load time may include a first-run download, so it does not rank the models. Memory (RSS) was not recorded (n/a).
+
+**Decision: `tiny.en`**: most accurate and fastest. Bigger models second-guess short words ("tree" -> "Three." for base and small, "star" -> "Stache." -> moustache for small). With n=38 and one speaker the accuracy differences are not statistically solid, but the 8x latency of `small.en` alone rules it out for a 20 s round.
+
+**Miss patterns (tiny.en has 9 of 38 wrong):**
+- Short one-syllable words: key ("Go to the river."), mug ("Muck."), car ("Of course."), van ("Finn."), pear ("Fish."), glasses ("Bless us."). The same words fail at the larger sizes (bird "But..."/"Burt.", hat "Head.", pear "Piff."/"Bef.").
+- `dog` -> "Duck." at every model size. Since `duck` is a category this is a WRONG guess, not a silent miss.
+- "dog, no, cat" -> "Duck, no." at every size: the VAD cut at the pause and the corrected word was lost.
+- "I think it's a car" -> "I think it's a cough." (tiny), "I think I took off." (small).
+
+**Voice rounds in the live game** (13 rounds, `results/day5_rounds_debounce3_hyst_mjpg_fps30_threaded_cls_voice_tiny.en.csv`):
+| | Day 3 (friend = key press) | Day 5 (friend = voice, `tiny.en`) |
+|---|---|---|
+| Rounds | 16 | 13 |
+| AI wins | 13 | 2 (eyeglasses, ladder) |
+| Friend wins | 3 | 11 (all via voice) |
+| Median time to friend's correct word | n/a | 6.8 s (range 2.1-14.1 s) |
+| In-game STT per utterance, median of per-round medians | n/a | 606 ms (range 566-682 ms) |
+| Utterances / wrong guesses / late utterances | n/a | 30 / 2 / 0 |
+
+The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in the moustache round) and the friend still won both rounds after correcting. The race flipped from 13/16 for the AI to 11/13 for the friend, but these are not the same experiment: in Day 3 the friend only pressed a key (no recognition error, no speaking time) and the drawings differ. Small n, one player; a plausibility check, not a statistic. Likely cause: the STT bench ran at 19:20 while the GRU training was still using the CPU (it finished at 19:30, results/day5_train_rnn.log), whereas the voice rounds ran on an otherwise idle CPU; the bench latencies are therefore pessimistic, the relative ranking of the sizes is unaffected.
+
+### Decisions
+- **Live default stays `cnn_28_aug`:** more accurate on air than either GRU (95.6% vs 84.4%), about 5x faster (1.8 vs 9.1 ms at typical length), and it guesses earlier. The GRU stays selectable (`--model models/rnn_seq_aug.pt`) as a documented comparison, not a Day 6 ONNX target.
+- **Whisper default: `tiny.en`** (`--whisper-size`).
+- README headline: for air drawings the input representation mattered more than the architecture; a stroke model needs air-style augmentation just to approach the image model and does not deliver the hoped-for earlier guesses.
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
@@ -381,3 +475,9 @@ Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer st
 7. **Day 3: the AI can be confidently wrong** (cloud -> umbrella at p = 0.98, eyeglasses -> moon at 0.79), and round-based "% of drawing at first correct" is censored by the lock, so early-guess must be measured by replaying frozen drawings (Day 5).
 8. **Day 4: the first air test set (27 drawings) was at ceiling and could not measure anything** (92%+ with CIs of about +-10 pp); it was grown to 90 (3 per class) to get any resolution, and even then the gap CI is about +-6 pp. The extra drawings were made after seeing the set was too easy, but not tuned on.
 9. **Day 4: the dev set (16 truncated live-round drawings) was too small to select anything.** Differences of 1-2 drawings drove every dev conclusion, and dev disagrees with test on the augmented model (68.8% vs 95.6%). Dev is also biased (the player adapts to live guesses; drawings stop at lock). Filter choice (none) was clear only because stronger filters were clearly worse; the augmentation verdict is not significant either way (McNemar p = 0.25 on test).
+10. **Day 5: the GRU collapsed on air drawings (67.8% vs 92.2% for the CNN, +23.5 pp gap).** The rasterizer had been hiding air-specific stroke quirks (extra points, jitter corners, hooks, joined strokes) from the CNN; the point-sequence model reads them directly. Fixed in part by training with the Day 4 augmentation (84.4%, gap +6.7 pp), but it still trails the CNN (p = 0.013). Smoothing "fixed" the clean GRU (+12 pp, report-only) but not the augmented one.
+11. **Day 5: the sequence model did not guess earlier,** contrary to the hypothesis (median stable 60% vs 55% even on clean QD). Not a bug (the 100% point reproduces Day 4 exactly), but the GRU loss only looks at full drawings, so early-prefix behaviour was never optimised.
+12. **Day 5: accent and short-word STT errors.** One-syllable words (key, mug, car, van, pear, bird) are misheard at all three Whisper sizes. "dog" -> "duck" counts as a wrong guess because duck is a category. Bigger models were slower AND less accurate on this speaker (n=38, one voice).
+13. **Day 5: the VAD splits self-corrections.** "dog, no, cat" lost its last word at the pause. A hum also made the primed model hallucinate "the sun, the sun" until a `no_speech_prob > 0.6` rejection was added.
+14. **Result-file tag collisions overwrote earlier measurements three times** (Day 1 and Day 4): output names were built from a config tag that did not change between runs. Fix planned for Day 6.
+15. **Day 5: the dev set changed size between GRU runs (16 -> 22 drawings, added Day 5 rounds),** so dev rows are not comparable across runs. Test (n=90) is unchanged and is the only basis for the model comparison. The voice-race result (11/13 for the friend) compares different experiments (Day 3 key press vs Day 5 voice), one player.

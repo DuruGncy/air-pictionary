@@ -1,0 +1,26 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_voice_tiny.en",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 9.983678470861634,
+  "camera_fps": 10.395339976364774,
+  "delivered": 1662,
+  "consumed": 1661,
+  "dropped": 0,
+  "dropped_pct": 0.0,
+  "duplicates": 0
+}

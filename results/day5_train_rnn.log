@@ -1,0 +1,64 @@
+train: 180000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['5438239517179904', '5613447809073152', '6744132221403136']); using 180000, points median 35, p99 98, truncated at 100: 0.87%
+val: 30000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['4901566521802752', '6547057982570496', '5684382897537024']); using 30000, points median 36, p99 97, truncated at 100: 0.85%
+test: 30000 in split (rows/key_ids/labels match, 256 re-rasterized bit-exact; first key_ids ['5141711820947456', '6450959049818112', '5186625933934592']); using 30000, points median 36, p99 99, truncated at 100: 0.95%
+data ready in 36.8s
+DoodleGRU params: 199,646  arch {'name': 'DoodleGRU', 'num_classes': 30, 'n_features': 5, 'conv_channels': 64, 'kernel': 5, 'hidden': 128, 'layers': 2, 'dropout': 0.3, 'rnn_dropout': 0.1}
+epoch  1  train 2.3628  val 1.1811  val acc 0.6337  top3 0.8601  459.8s (180000 samples, 397/s)
+epoch  2  train 0.7695  val 0.4941  val acc 0.8390  top3 0.9611  435.3s (180000 samples, 419/s)
+epoch  3  train 0.4647  val 0.3523  val acc 0.8839  top3 0.9753  398.3s (180000 samples, 458/s)
+epoch  4  train 0.3445  val 0.2940  val acc 0.9029  top3 0.9821  387.7s (180000 samples, 472/s)
+epoch  5  train 0.2733  val 0.2704  val acc 0.9088  top3 0.9843  383.1s (180000 samples, 477/s)
+epoch  6  train 0.2348  val 0.2643  val acc 0.9111  top3 0.9848  370.7s (180000 samples, 493/s)
+
+best epoch 6/6  train 2435s (405.8s/epoch)
+val  top-1 0.9111  top-3 0.9848
+test top-1 0.9132  top-3 0.9858
+latency default (16 thr, T=36): batch1 median 9.5317 ms, p95 12.2099 ms, batch256 3886.8 seq/s
+latency default (16 thr, T=100): batch1 median 22.3359 ms, p95 28.1651 ms, batch256 1388.7 seq/s
+latency 1 thread (1 thr, T=36): batch1 median 7.4745 ms, p95 8.7677 ms, batch256 1681.7 seq/s
+latency 1 thread (1 thr, T=100): batch1 median 19.1952 ms, p95 21.7005 ms, batch256 583.1 seq/s
+
+Top-10 confused pairs (row-normalized test confusion):
+  cup <-> mug: cup->mug 0.273, mug->cup 0.177
+  bird <-> duck: bird->duck 0.204, duck->bird 0.159
+  car <-> van: car->van 0.063, van->car 0.105
+  cat <-> dog: cat->dog 0.076, dog->cat 0.056
+  apple <-> pear: apple->pear 0.031, pear->apple 0.045
+  dog <-> bird: dog->bird 0.032, bird->dog 0.031
+  dog <-> duck: dog->duck 0.029, duck->dog 0.020
+  bird <-> moustache: bird->moustache 0.026, moustache->bird 0.008
+  key <-> dog: key->dog 0.022, dog->key 0.009
+  eyeglasses <-> moustache: eyeglasses->moustache 0.016, moustache->eyeglasses 0.011
+
+| class | test acc |
+|---|---|
+| bird | 0.672 |
+| cup | 0.679 |
+| duck | 0.785 |
+| mug | 0.803 |
+| dog | 0.818 |
+| van | 0.868 |
+| cat | 0.888 |
+| key | 0.896 |
+| car | 0.911 |
+| pear | 0.916 |
+| fish | 0.924 |
+| moustache | 0.926 |
+| eyeglasses | 0.935 |
+| moon | 0.940 |
+| hat | 0.940 |
+| cloud | 0.942 |
+| apple | 0.943 |
+| tree | 0.951 |
+| lightning | 0.956 |
+| umbrella | 0.960 |
+| ice cream | 0.965 |
+| crown | 0.965 |
+| eye | 0.968 |
+| smiley face | 0.971 |
+| sun | 0.972 |
+| house | 0.972 |
+| snowman | 0.972 |
+| star | 0.981 |
+| envelope | 0.985 |
+| ladder | 0.993 |

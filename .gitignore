@@ -3,3 +3,4 @@ __pycache__/
 models/
 data/quickdraw/
 *.pyc
+data/stt_bench/

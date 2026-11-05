@@ -1,0 +1,43 @@
+{
+  "_about": "Spoken-guess vocabulary for airdraw/matching.py (Day 5). Each category name always matches itself (plus regular plurals); the lists below are EXTRA phrases that count as that category. Multi-word phrases are matched as n-grams (longest first). Hyphens count as spaces.",
+  "_rules": [
+    "Confusable pairs (cat/dog, cup/mug, apple/pear, car/van, bird/duck) are never mapped onto each other, not even through a hypernym: 'bird' said for a duck is a WRONG guess, 'coffee cup' is cup and 'coffee mug' is mug.",
+    "Homophones of a category (son/sun, pair/pear, I/eye) are NOT mapped: 'a pair of glasses' would otherwise score pear, and 'I think' would score eye. The Whisper initial_prompt lists the category names, which already biases recognition toward the category spelling.",
+    "Words that are themselves another category are never synonyms (crown is not a hat; glass alone is not mapped because it could be a drinking glass, i.e. a cup guess).",
+    "Ambiguous everyday words are left out: 'cap' (too close to 'cup' when misheard, and only one kind of hat), 'face' (a face is not specifically a smiley), 'stairs' (a ladder guess that is wrong should stay wrong), 'pigeon'/'seagull' (specific birds: a duck is also a specific bird, so hyponyms are not mapped for the bird/duck pair).",
+    "fuzzy_block lists real English words that are within the fuzzy threshold of a category word (difflib ratio >= 0.85) and must never be fuzzy-matched."
+  ],
+  "synonyms": {
+    "sun": ["sunshine"],
+    "house": ["home"],
+    "tree": [],
+    "fish": ["goldfish"],
+    "star": [],
+    "moon": ["crescent", "crescent moon", "half moon"],
+    "cloud": [],
+    "lightning": ["lightning bolt", "bolt", "thunder", "thunderbolt", "lighting", "lightening"],
+    "umbrella": ["parasol", "brolly"],
+    "smiley face": ["smiley", "smilie", "smile", "happy face", "smiling face", "emoji"],
+    "eye": ["eyeball"],
+    "key": [],
+    "ladder": [],
+    "envelope": ["letter", "mail"],
+    "snowman": ["snow man", "snowmen", "snow men"],
+    "ice cream": ["ice cream cone", "icecream", "cone", "gelato"],
+    "cat": ["kitty", "kitten", "kitty cat"],
+    "dog": ["puppy", "doggy", "doggie", "pup"],
+    "cup": ["teacup", "tea cup"],
+    "mug": [],
+    "apple": [],
+    "pear": [],
+    "car": ["automobile", "racecar"],
+    "van": ["minivan"],
+    "bird": ["birdie"],
+    "duck": ["duckling", "ducky"],
+    "hat": ["beanie"],
+    "eyeglasses": ["glasses", "eye glasses", "spectacles", "specs", "sunglasses"],
+    "moustache": ["mustache"],
+    "crown": []
+  },
+  "fuzzy_block": ["crow", "loud", "hose", "classes", "grasses", "pearl", "stair", "stairs", "start", "stare", "could", "crowd"]
+}

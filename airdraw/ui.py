@@ -33,9 +33,10 @@ STATE_COLORS = {
 
 LEFT_W, RIGHT_W, HEADER_H, FOOTER_H, PAD = 270, 300, 40, 64, 12
 MIN_BODY_H = 580
+VOICE_H = 84  # extra body height for the FRIEND (voice) block, only when voice is on
 DEFAULT_HINT = "Hover a setting to see what it does. Changes apply instantly, no restart needed."
 LATENCY_STAGES = [("capture", "capture"), ("frame_age", "age"), ("hand_tracking", "track"),
-                  ("preprocess", "prep"), ("cnn", "cnn"),
+                  ("preprocess", "prep"), ("cnn", "cnn"), ("stt", "stt"),
                   ("logic", "logic"), ("render", "render"), ("frame_total", "frame")]
 KEYS_HELP = ("s save  u undo  c clear  [ ] size  b colour  1-4 GT  0 GT off  "
              "n round  y friend  x skip  q quit")
@@ -183,8 +184,10 @@ class TextField(Widget):
 
 
 class Dashboard:
-    def __init__(self, window: str, values: dict, brush_colors, label: str | None = None):
+    def __init__(self, window: str, values: dict, brush_colors, label: str | None = None,
+                 voice: bool = False):
         self.window = window
+        self.voice = voice  # reserve room for the FRIEND (voice) block in the left panel
         self.values = dict(values)
         self.label = label or ""
         self.editing = False
@@ -249,7 +252,7 @@ class Dashboard:
         self._cam = (cam_w, cam_h)
         self.cam_xy = (LEFT_W, HEADER_H + PAD)
         self.W = LEFT_W + cam_w + RIGHT_W
-        self.body_h = max(cam_h + 2 * PAD + 60, MIN_BODY_H)
+        self.body_h = max(cam_h + 2 * PAD + 60, MIN_BODY_H) + (VOICE_H if self.voice else 0)
         self.H = HEADER_H + self.body_h + FOOTER_H
         # Static background built once and copied each frame: filling a 3-channel colour
         # with numpy broadcasting costs ~6 ms per frame, np.copyto ~0.1 ms.
@@ -471,6 +474,8 @@ class Dashboard:
         y += 30
         self._section(img, "AI GUESSES", x, y)
         self._draw_guesses(img, info, x, y + 8, w)
+        if self.voice:
+            self._draw_voice(img, info.get("voice"), x, y + 8 + 3 * 42 + 4 + 28 + 26, w)
 
         # Dataset block (rects come from _layout)
         lf = self.label_field
@@ -512,6 +517,48 @@ class Dashboard:
             text(img, lock, (x + (w - text_w(lock, 0.6, 2)) // 2, ly + 20), 0.6, (255, 255, 255), 2)
         elif target and not any(n.lower() == target for n, _ in guesses[:3]):
             text(img, "target not in top 3", (x, ly + 14), 0.42, MUTED)
+
+    def _draw_voice(self, img, v, x, y, w):
+        """FRIEND (voice): listening state + mic level, last transcript, its match (y = title baseline)."""
+        self._section(img, "FRIEND (voice)", x, y)
+        if not v or not v.get("enabled"):
+            status, scol = ("voice off" if not v else (v.get("status") or "voice off")), BAD
+        elif v.get("status") == "loading":
+            status, scol = "loading model...", WARN
+        elif v.get("listening"):
+            status, scol = ("hearing..." if v.get("speaking") else "listening"), GOOD
+        else:
+            status, scol = "paused (no round)", MUTED
+        text(img, status, (x + w - text_w(status, 0.42), y), 0.42, scol)
+        by = y + 8
+        box(img, (x, by, w, 8), BG, LINE)
+        if v and v.get("listening"):
+            # rms on a log scale: 0.001 (silence) .. 0.3 (shouting)
+            lv = float(np.clip((np.log10(max(v.get("level") or 0.0, 1e-4)) + 3.0) / 2.5, 0.0, 1.0))
+            if lv > 0:
+                box(img, (x, by, max(1, int(w * lv)), 8), GOOD if v.get("speaking") else GUESS_BAR)
+        if not v:
+            return
+        last = v.get("last_text")
+        ty = by + 28
+        if last is None:
+            text(img, "say a guess out loud", (x, ty), 0.42, MUTED)
+            return
+        shown = f'"{last}"'
+        while len(shown) > 4 and text_w(shown, 0.45) > w:
+            shown = shown[:-5] + '..."'
+        text(img, shown, (x, ty), 0.45, TEXT)
+        cat = v.get("last_match")
+        if cat is None:
+            res, col = "no category", MUTED
+        elif v.get("last_correct"):
+            res, col = f"{cat}  CORRECT", GOOD
+        else:
+            res, col = f"{cat}  (wrong)", WARN
+        text(img, res, (x, ty + 22), 0.5, col, 1 if cat is None else 2)
+        if v.get("stt_ms") is not None:
+            ms = f"stt {v['stt_ms']:.0f} ms"
+            text(img, ms, (x + w - text_w(ms, 0.4), ty + 22), 0.4, MUTED)
 
     def _draw_right(self, img, info, hot):
         for title, hx, hy in self._headers:

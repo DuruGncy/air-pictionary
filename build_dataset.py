@@ -7,6 +7,8 @@ the same code path air drawings will use, and caches to data/quickdraw/cache_<si
 Usage: .venv\\Scripts\\python.exe build_dataset.py [--size 28] [--limit-per-class N] [--workers 16]
 Day 4: .venv\\Scripts\\python.exe build_dataset.py --stroke-cache   (train-split strokes for augmentation,
        aligned by key_id with the existing cache; train_cnn.py --augment builds it on demand too)
+Day 5: .venv\\Scripts\\python.exe build_dataset.py --stroke-cache --stroke-splits val test   (val/test strokes for
+       the stroke-sequence model, same construction; the existing train stroke cache is untouched)
 """
 import argparse
 import hashlib
@@ -135,11 +137,14 @@ def main():
     ap.add_argument("--samples", default=str(ROOT / "results" / "day2_samples.png"))
     ap.add_argument("--stroke-cache", action="store_true",
                     help="Day 4: only build strokes_train_<cache>.npz from an EXISTING raster cache (no re-rasterizing)")
+    ap.add_argument("--stroke-splits", nargs="+", default=["train"], choices=list(SPLITS),
+                    help="Day 5: which splits --stroke-cache builds (default train; e.g. val test)")
     args = ap.parse_args()
 
     if args.stroke_cache:
         cache = Path(args.out) if args.out else Path(args.data_dir) / f"cache_{args.size}.npz"
-        build_stroke_cache(cache, Path(args.data_dir))
+        for sp in args.stroke_splits:
+            build_stroke_cache(cache, Path(args.data_dir), split_name=sp)
         return
 
     names = read_categories(Path(args.categories))

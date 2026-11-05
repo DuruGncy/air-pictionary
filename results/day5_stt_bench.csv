@@ -1,0 +1,115 @@
+size,file,prompt,expected,text,matched,how,match_ok,raw_ok,stt_ms,audio_ms
+tiny.en,00_sun.wav,sun,sun,Sun.,sun,exact,1,1,871.5,1020
+tiny.en,01_house.wav,house,house,House.,house,exact,1,1,807.8,1140
+tiny.en,02_tree.wav,tree,tree,tree.,tree,exact,1,1,872.7,930
+tiny.en,03_fish.wav,fish,fish,Fish.,fish,exact,1,1,916.6,1050
+tiny.en,04_star.wav,star,star,Star.,star,exact,1,1,868.3,1200
+tiny.en,05_moon.wav,moon,moon,Moon.,moon,exact,1,1,871.9,1020
+tiny.en,06_cloud.wav,cloud,cloud,cloud.,cloud,exact,1,1,1110.3,1170
+tiny.en,07_lightning.wav,lightning,lightning,Lightning.,lightning,exact,1,1,993.5,1080
+tiny.en,08_umbrella.wav,umbrella,umbrella,umbrella.,umbrella,exact,1,1,908.0,1110
+tiny.en,09_smiley_face.wav,smiley face,smiley face,smiley face.,smiley face,exact,1,1,884.0,1530
+tiny.en,10_eye.wav,eye,eye,Eye.,eye,exact,1,1,730.3,960
+tiny.en,11_key.wav,key,key,Go to the river.,,,0,0,892.9,1200
+tiny.en,12_ladder.wav,ladder,ladder,ladder.,ladder,exact,1,1,1093.0,1170
+tiny.en,13_envelope.wav,envelope,envelope,envelope.,envelope,exact,1,1,904.7,1170
+tiny.en,14_snowman.wav,snowman,snowman,Snowman.,snowman,exact,1,1,978.8,1080
+tiny.en,15_ice_cream.wav,ice cream,ice cream,Ice cream.,ice cream,exact,1,1,938.8,1140
+tiny.en,16_cat.wav,cat,cat,Cat.,cat,exact,1,1,879.1,1110
+tiny.en,17_dog.wav,dog,dog,Duck.,duck,exact,0,0,953.6,1080
+tiny.en,18_cup.wav,cup,cup,Cup.,cup,exact,1,1,796.9,1020
+tiny.en,19_mug.wav,mug,mug,Muck.,,,0,0,816.4,1080
+tiny.en,20_apple.wav,apple,apple,Apple.,apple,exact,1,1,849.3,1020
+tiny.en,21_pear.wav,pear,pear,Fish.,fish,exact,0,0,804.4,1050
+tiny.en,22_car.wav,car,car,Of course.,,,0,0,997.3,1080
+tiny.en,23_van.wav,van,van,Finn.,,,0,0,820.9,930
+tiny.en,24_bird.wav,bird,bird,"bird, bird, bird, bird,",bird,exact,1,0,1225.8,960
+tiny.en,25_duck.wav,duck,duck,Duck.,duck,exact,1,1,807.6,960
+tiny.en,26_hat.wav,hat,hat,"hat,",hat,exact,1,1,820.7,1080
+tiny.en,27_eyeglasses.wav,eyeglasses,eyeglasses,Eyeglasses.,eyeglasses,exact,1,1,938.4,1470
+tiny.en,28_moustache.wav,moustache,moustache,moustache.,moustache,exact,1,1,831.2,1230
+tiny.en,29_crown.wav,crown,crown,crown.,crown,exact,1,1,815.3,1080
+tiny.en,30_is_it_a_duck.wav,is it a duck,duck,Is it a duck?,duck,exact,1,1,849.8,1380
+tiny.en,31_I_think_it_s_a_smiley_face.wav,I think it's a smiley face,smiley face,I think it's a smiley face.,smiley face,exact,1,1,882.3,2640
+tiny.en,32_glasses.wav,glasses,eyeglasses,Bless us.,,,0,0,833.7,1350
+tiny.en,33_maybe_a_cat.wav,maybe a cat,cat,Maybe a cat.,cat,exact,1,1,795.6,1830
+tiny.en,34_dog_no_cat.wav,"dog, no, cat",cat,"Duck, no.",duck,exact,0,0,1063.8,1830
+tiny.en,35_coffee_mug.wav,coffee mug,mug,Coffee mug.,mug,exact,1,1,844.0,1020
+tiny.en,36_lightning_bolt.wav,lightning bolt,lightning,lightning bolt.,lightning,synonym,1,1,809.5,1770
+tiny.en,37_I_think_it_s_a_car.wav,I think it's a car,car,I think it's a cough.,,,0,0,864.1,1680
+base.en,00_sun.wav,sun,sun,Sun.,sun,exact,1,1,1782.9,1020
+base.en,01_house.wav,house,house,house,house,exact,1,1,1784.8,1140
+base.en,02_tree.wav,tree,tree,Three.,,,0,0,1608.3,930
+base.en,03_fish.wav,fish,fish,Fish.,fish,exact,1,1,1853.7,1050
+base.en,04_star.wav,star,star,Star.,star,exact,1,1,1836.5,1200
+base.en,05_moon.wav,moon,moon,Moon.,moon,exact,1,1,2113.3,1020
+base.en,06_cloud.wav,cloud,cloud,Cloud.,cloud,exact,1,1,1987.0,1170
+base.en,07_lightning.wav,lightning,lightning,Lightning.,lightning,exact,1,1,1763.4,1080
+base.en,08_umbrella.wav,umbrella,umbrella,umbrella,umbrella,exact,1,1,1711.3,1110
+base.en,09_smiley_face.wav,smiley face,smiley face,smiley face.,smiley face,exact,1,1,1968.3,1530
+base.en,10_eye.wav,eye,eye,Eye.,eye,exact,1,1,1806.6,960
+base.en,11_key.wav,key,key,"Gooder, umbrella.",umbrella,exact,0,0,1912.9,1200
+base.en,12_ladder.wav,ladder,ladder,Ladakh.,,,0,0,1801.2,1170
+base.en,13_envelope.wav,envelope,envelope,Envelope.,envelope,exact,1,1,1837.8,1170
+base.en,14_snowman.wav,snowman,snowman,snowman,snowman,exact,1,1,1781.8,1080
+base.en,15_ice_cream.wav,ice cream,ice cream,Ice cream.,ice cream,exact,1,1,2088.1,1140
+base.en,16_cat.wav,cat,cat,Cat.,cat,exact,1,1,2153.9,1110
+base.en,17_dog.wav,dog,dog,Duck.,duck,exact,0,0,1830.3,1080
+base.en,18_cup.wav,cup,cup,Cup.,cup,exact,1,1,1738.4,1020
+base.en,19_mug.wav,mug,mug,Muck.,,,0,0,1810.4,1080
+base.en,20_apple.wav,apple,apple,Apple.,apple,exact,1,1,1834.6,1020
+base.en,21_pear.wav,pear,pear,Piff.,,,0,0,2505.7,1050
+base.en,22_car.wav,car,car,Gosh.,,,0,0,1988.8,1080
+base.en,23_van.wav,van,van,Fun.,,,0,0,1893.2,930
+base.en,24_bird.wav,bird,bird,But...,,,0,0,1867.2,960
+base.en,25_duck.wav,duck,duck,Duck.,duck,exact,1,1,1704.2,960
+base.en,26_hat.wav,hat,hat,Head.,,,0,0,1827.0,1080
+base.en,27_eyeglasses.wav,eyeglasses,eyeglasses,Eye glasses.,eyeglasses,synonym,1,0,1808.0,1470
+base.en,28_moustache.wav,moustache,moustache,Moustache.,moustache,exact,1,1,2253.7,1230
+base.en,29_crown.wav,crown,crown,Crown.,crown,exact,1,1,1752.5,1080
+base.en,30_is_it_a_duck.wav,is it a duck,duck,Is it a duck?,duck,exact,1,1,1868.7,1380
+base.en,31_I_think_it_s_a_smiley_face.wav,I think it's a smiley face,smiley face,I think it's a smiley face.,smiley face,exact,1,1,1874.3,2640
+base.en,32_glasses.wav,glasses,eyeglasses,Plascs.,,,0,0,2253.0,1350
+base.en,33_maybe_a_cat.wav,maybe a cat,cat,Maybe a cat.,cat,exact,1,1,2247.0,1830
+base.en,34_dog_no_cat.wav,"dog, no, cat",cat,"Duck, no.",duck,exact,0,0,2034.6,1830
+base.en,35_coffee_mug.wav,coffee mug,mug,Coffee mug.,mug,exact,1,1,1783.2,1020
+base.en,36_lightning_bolt.wav,lightning bolt,lightning,Lightning bolt.,lightning,synonym,1,1,1924.0,1770
+base.en,37_I_think_it_s_a_car.wav,I think it's a car,car,I think it's a car.,car,exact,1,1,1794.8,1680
+small.en,00_sun.wav,sun,sun,Sun.,sun,exact,1,1,7579.1,1020
+small.en,01_house.wav,house,house,House.,house,exact,1,1,6725.2,1140
+small.en,02_tree.wav,tree,tree,Three.,,,0,0,7423.2,930
+small.en,03_fish.wav,fish,fish,Fish.,fish,exact,1,1,7215.6,1050
+small.en,04_star.wav,star,star,Stache.,moustache,fuzzy,0,0,7346.1,1200
+small.en,05_moon.wav,moon,moon,Moon.,moon,exact,1,1,7572.3,1020
+small.en,06_cloud.wav,cloud,cloud,Cloud.,cloud,exact,1,1,7119.8,1170
+small.en,07_lightning.wav,lightning,lightning,Lightning.,lightning,exact,1,1,6948.3,1080
+small.en,08_umbrella.wav,umbrella,umbrella,Umbrella.,umbrella,exact,1,1,6284.7,1110
+small.en,09_smiley_face.wav,smiley face,smiley face,smiley face.,smiley face,exact,1,1,7655.7,1530
+small.en,10_eye.wav,eye,eye,eye.,eye,exact,1,1,7359.8,960
+small.en,11_key.wav,key,key,Gotta roll.,,,0,0,7224.9,1200
+small.en,12_ladder.wav,ladder,ladder,Ladaach.,,,0,0,7455.0,1170
+small.en,13_envelope.wav,envelope,envelope,envelope.,envelope,exact,1,1,6998.0,1170
+small.en,14_snowman.wav,snowman,snowman,snowman,snowman,exact,1,1,6907.6,1080
+small.en,15_ice_cream.wav,ice cream,ice cream,Ice cream.,ice cream,exact,1,1,6889.9,1140
+small.en,16_cat.wav,cat,cat,Cat.,cat,exact,1,1,7066.9,1110
+small.en,17_dog.wav,dog,dog,Duck.,duck,exact,0,0,7605.6,1080
+small.en,18_cup.wav,cup,cup,Cup.,cup,exact,1,1,7414.4,1020
+small.en,19_mug.wav,mug,mug,muck.,,,0,0,6704.2,1080
+small.en,20_apple.wav,apple,apple,Apple.,apple,exact,1,1,7215.2,1020
+small.en,21_pear.wav,pear,pear,Bef.,,,0,0,6809.9,1050
+small.en,22_car.wav,car,car,off.,,,0,0,6906.9,1080
+small.en,23_van.wav,van,van,fen,,,0,0,7364.8,930
+small.en,24_bird.wav,bird,bird,Burt.,,,0,0,7093.6,960
+small.en,25_duck.wav,duck,duck,Duck.,duck,exact,1,1,6759.8,960
+small.en,26_hat.wav,hat,hat,Hat.,hat,exact,1,1,6853.8,1080
+small.en,27_eyeglasses.wav,eyeglasses,eyeglasses,Eyeglasses.,eyeglasses,exact,1,1,7555.4,1470
+small.en,28_moustache.wav,moustache,moustache,Mustache.,moustache,synonym,1,0,7086.1,1230
+small.en,29_crown.wav,crown,crown,Crown.,crown,exact,1,1,7004.6,1080
+small.en,30_is_it_a_duck.wav,is it a duck,duck,Is it a duck?,duck,exact,1,1,7065.8,1380
+small.en,31_I_think_it_s_a_smiley_face.wav,I think it's a smiley face,smiley face,I think it's a smiley face.,smiley face,exact,1,1,7375.9,2640
+small.en,32_glasses.wav,glasses,eyeglasses,blesses,,,0,0,7066.1,1350
+small.en,33_maybe_a_cat.wav,maybe a cat,cat,Maybe a cat.,cat,exact,1,1,7537.1,1830
+small.en,34_dog_no_cat.wav,"dog, no, cat",cat,"Duck, no.",duck,exact,0,0,7383.6,1830
+small.en,35_coffee_mug.wav,coffee mug,mug,Coffee mug.,mug,exact,1,1,6966.1,1020
+small.en,36_lightning_bolt.wav,lightning bolt,lightning,Lightning bolt.,lightning,synonym,1,1,6992.9,1770
+small.en,37_I_think_it_s_a_car.wav,I think it's a car,car,I think I took off.,,,0,0,7881.9,1680

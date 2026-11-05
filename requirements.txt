@@ -3,3 +3,7 @@ mediapipe>=1.2
 opencv-python>=4.10
 numpy>=2.0
 torch>=2.6  # CPU wheel: pip install torch --index-url https://download.pytorch.org/whl/cpu
+# Day 5 voice race (checked: cp313 / abi3 win_amd64 wheels for faster-whisper 1.2.1, ctranslate2 4.8.5,
+# av 19.0.2, tokenizers 0.23.3, onnxruntime 1.31.1; sounddevice 0.5.6 ships PortAudio in its wheel).
+faster-whisper>=1.2  # local Whisper STT (CTranslate2, int8 CPU); models download to models/whisper
+sounddevice>=0.5     # microphone input

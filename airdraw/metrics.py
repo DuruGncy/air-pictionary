@@ -9,6 +9,10 @@ import numpy as np
 
 
 class StageTimer:
+    # Stages measured once per event, not per frame (Day 5: one sample per spoken utterance).
+    # The frame warm-up skip would throw away the first 30 utterances, so they keep every sample.
+    NO_WARMUP_STAGES = frozenset({"stt", "match"})
+
     def __init__(self):
         self.samples: dict[str, list[float]] = defaultdict(list)
 
@@ -30,7 +34,8 @@ class StageTimer:
         # Skip warm-up frames (model init, camera auto-exposure).
         out = {}
         for stage, vals in self.samples.items():
-            v = np.array(vals[skip_first:] or vals)
+            skip = 0 if stage in self.NO_WARMUP_STAGES else skip_first
+            v = np.array(vals[skip:] or vals)
             out[stage] = {"n": len(v), "mean": v.mean(), "median": np.median(v), "p95": np.percentile(v, 95)}
         return out
 

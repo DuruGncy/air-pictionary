@@ -5,6 +5,10 @@ Keys:      s = save drawing (needs a label that is in configs/categories.txt)
            u = undo stroke   c = clear   q/Esc = quit
            [ / ] = thinner / thicker brush    b = next colour   (display only, saved data is raw)
 Rounds:    n = new round (random target, clears the drawing)   y = friend guessed it   x = skip
+           With --voice (Day 5) the mic listens during a round only; the friend's spoken guesses
+           are transcribed locally (faster-whisper) and matched to a category (airdraw/matching.py).
+           The target wins the round for the friend; a wrong category is shown in orange.
+           `y` stays as a manual fallback.
            The AI wins when the target is its top-1 guess with p >= --threshold for
            --lock-frames consecutive classifications; otherwise time runs out after
            --round-seconds. Finished rounds (not skipped) are saved to --rounds-out, never to
@@ -25,6 +29,8 @@ Examples:
   python day1_draw.py --no-hysteresis      # Day 1 single-threshold finger detection
   python day1_draw.py --no-classifier      # without the CNN (results tag _nocls)
   python day1_draw.py --threads 1          # CNN with one torch thread (tag _cls_threads1)
+  python day1_draw.py --voice              # friend guesses by voice, whisper base.en (tag _voice_base.en)
+  python day1_draw.py --voice --whisper-size tiny.en --stt-threads 1
 
 Capture before/after (each change measurable on its own; results are tagged per config):
   1) python day1_draw.py --fourcc none --fps 0 --capture sync   # Day 1 baseline
@@ -74,10 +80,37 @@ KEY_ACTIONS = {
 MESSAGE_MS = 3000  # how long a status message stays on screen
 ROUND_CSV_COLS = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms",
                   "frac_points_first_correct", "n_points", "top1_final", "p_top1_final"]
+# Day 5 (voice): the Day 3 columns plus the friend's side. Times are on the round clock (ms).
+# t_friend_correct_ms = end of the correct utterance (when the friend finished saying it);
+# t_friend_recognized_ms = when STT + matching delivered it (when the game could react).
+VOICE_CSV_COLS = ROUND_CSV_COLS + ["friend_via", "t_friend_correct_ms", "t_friend_recognized_ms",
+                                   "n_utterances", "n_wrong_guesses", "n_late_utterances",
+                                   "stt_ms_median", "transcripts"]
 
 
 WARMUP_FRAMES = 30  # same as StageTimer.summary(skip_first): model init, auto exposure
 FPS_WINDOW = 30     # loop FPS shown live = frames over the last N iterations' wall-clock time
+
+
+def write_voice_rounds(path, rounds):
+    """results/day5_rounds_<tag>.csv: Day 3 round columns + the friend's voice columns."""
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        wr = csv.writer(f)
+        wr.writerow(VOICE_CSV_COLS)
+        for r in rounds:
+            utts = r.get("voice_utterances") or []
+            in_round = [u for u in utts if not u.get("late")]
+            stt = [u["stt_ms"] for u in utts]
+            row = {**r, **dict(
+                n_utterances=len(in_round),
+                n_wrong_guesses=sum(1 for u in in_round if u["category"] and not u["correct"]),
+                n_late_utterances=len(utts) - len(in_round),
+                stt_ms_median=float(np.median(stt)) if stt else None,
+                transcripts=" | ".join(
+                    f"{u['t_speech_end_ms'] / 1000:.1f}s{' late' if u.get('late') else ''}: "
+                    f"{u['text']} -> {u['category'] or '-'}" for u in utts))}
+            wr.writerow(["" if row.get(c) is None else
+                         (f"{row[c]:.4f}" if isinstance(row[c], float) else row[c]) for c in VOICE_CSV_COLS])
 
 
 def main():
@@ -120,7 +153,17 @@ def main():
                     help="torch intra-op threads for the CNN (default: torch default)")
     ap.add_argument("--rounds-out", type=Path, default=Path("data/air_rounds"),
                     help="where finished round drawings go (never data/air: that is the frozen test set)")
+    ap.add_argument("--voice", action="store_true",
+                    help="friend guesses out loud: local STT (faster-whisper) + word matching")
+    ap.add_argument("--whisper-size", default="tiny.en",
+                    help="faster-whisper model (tiny.en, base.en, small.en); default tiny.en: best on the real-voice bench (results/day5_stt_bench.md); downloaded to models/whisper")
+    ap.add_argument("--stt-threads", type=int, default=2,
+                    help="CTranslate2 threads for STT (leave cores for MediaPipe and torch)")
+    ap.add_argument("--mic", type=int, default=None,
+                    help="sounddevice input device index (default: system default mic)")
     args = ap.parse_args()
+    if args.voice and args.no_classifier:
+        ap.error("--voice needs rounds, which need the classifier (drop --no-classifier)")
     if not args.no_classifier and not args.model.exists():
         ap.error(f"model {args.model} not found (train it with train_cnn.py, or use --no-classifier)")
     if args.rounds_out.resolve() == args.out.resolve():
@@ -140,7 +183,23 @@ def main():
         cnn = LiveClassifier(args.model, k=3, threads=args.threads, timer=timer)
         game = Game(cnn.class_names, duration_ms=args.round_seconds * 1000, threshold=args.threshold,
                     lock_frames=args.lock_frames)
-        print(f"classifier: {args.model} ({len(cnn.class_names)} classes, {cnn.size}x{cnn.size})")
+        shape = f"{cnn.size}x{cnn.size}" if cnn.size else f"{cnn.arch}, max_len {cnn.max_len}"
+        print(f"classifier: {args.model} ({len(cnn.class_names)} classes, {shape})")
+    voice, matcher = None, None  # Day 5: spoken guesses (None without --voice)
+    if args.voice:
+        from airdraw.matching import GuessMatcher
+        from airdraw.speech import VoiceListener  # imports sounddevice; the model loads in the background
+        matcher = GuessMatcher.from_config(cnn.class_names)
+        voice = VoiceListener(args.whisper_size, cnn.class_names, cpu_threads=args.stt_threads,
+                              device=args.mic)
+        if voice.start(listening=False):
+            print(f"voice: mic open ({args.mic if args.mic is not None else 'default'} device), "
+                  f"loading whisper {args.whisper_size}...")
+    voice_ui = None if voice is None else dict(enabled=voice.mic_ok, status=voice.state, listening=False,
+                                               level=0.0, speaking=False, last_text=None, last_match=None,
+                                               last_correct=False, stt_ms=None)
+    round_utts = []  # utterances heard during the current round (dicts, round clock)
+    last_round = None  # record of the last finished round (late STT results are attached to it)
     rng = random.Random()
     classifier = GestureClassifier(hysteresis=not args.no_hysteresis, method=args.finger_method)
     debouncer = Debouncer(args.debounce)
@@ -152,7 +211,7 @@ def main():
         debounce=debouncer.k, hysteresis=classifier.hysteresis, on=classifier.on, off=classifier.off,
         clear_hold_ms=CLEAR_HOLD_MS, smooth=not args.no_smooth, min_cutoff=args.min_cutoff,
         beta=args.beta, brush=0, thickness=4,
-    ), BRUSH_COLORS, label=args.label)
+    ), BRUSH_COLORS, label=args.label, voice=voice is not None)
     s = dash.values  # live settings, edited by the dashboard
     pending = []  # points seen while pen-down was waiting for debounce
     tail = []  # points seen while pen-up was waiting for debounce (dropped unless drawing resumes)
@@ -207,8 +266,15 @@ def main():
         Round drawings go to --rounds-out, never to data/air: they stop when the AI locks or time
         runs out (truncated, and biased towards what the CNN already recognizes).
         """
-        nonlocal rounds_saved
+        nonlocal rounds_saved, round_utts, last_round
         for r in game.pop_finished():
+            if voice is not None:  # attach the friend's side before the record is written
+                friend_voice = [u for u in round_utts if u["correct"] and u["used"]]
+                r.update(friend_via=("voice" if friend_voice else "key") if r["outcome"] == "friend" else None,
+                         t_friend_correct_ms=friend_voice[0]["t_speech_end_ms"] if friend_voice else None,
+                         t_friend_recognized_ms=friend_voice[0]["t_recognized_ms"] if friend_voice else None,
+                         voice_utterances=round_utts, whisper_size=args.whisper_size)
+                round_utts, last_round = [], r
             print(f"Round over: target={r['target']!r} outcome={r['outcome']} "
                   f"t_lock_ms={r['t_lock_ms']} top1={r['top1_final']}")
             if r["outcome"] == "skipped" or drawing.n_points() == 0:
@@ -222,6 +288,44 @@ def main():
                                     finger_method=classifier.method, hold_frames=args.hold_frames)
             append_ndjson(rec, args.rounds_out / f"{r['target']}.ndjson")
             rounds_saved += 1
+
+    def handle_voice(now_ms):
+        """Listen only while PLAYING; turn finished transcriptions into friend guesses."""
+        playing = game.state == PLAYING
+        if playing and not voice.listening:
+            voice.resume()
+        elif not playing and voice.listening:
+            voice.pause()
+        for r in voice.poll():
+            with timer.time("match"):
+                j = matcher.judge(r["text"], game.target)
+            timer.add("stt", r["stt_ms"])
+            current = r["gen"] == voice.gen and game.state == PLAYING
+            # perf_counter seconds -> frame clock ms -> round clock ms
+            u = dict(text=r["text"], category=j["category"], how=j["how"], correct=j["correct"],
+                     t_speech_end_ms=round((r["t_speech_end"] - t_start) * 1000.0 - game.t_start, 1),
+                     t_recognized_ms=round(now_ms - game.t_start, 1), stt_ms=round(r["stt_ms"], 1),
+                     audio_ms=round(r["audio_ms"]), used=False)
+            if current:
+                round_utts.append(u)
+                if j["correct"]:
+                    u["used"] = game.friend_guessed(now_ms)
+            elif last_round is not None and r["gen"] == voice.gen:
+                # spoken during the round that just ended, recognised after it ended (e.g. the AI
+                # locked while the friend's answer was still being transcribed): logged, no score
+                u["late"] = True
+                last_round.setdefault("voice_utterances", []).append(u)
+            verdict = ("CORRECT" if j["correct"] else f"wrong ({j['category']})" if j["wrong"]
+                       else "no category")
+            print(f"voice: {r['text']!r} -> {verdict} [{j['how'] or '-'}] stt {r['stt_ms']:.0f} ms"
+                  + ("" if current else " (not in a round)"))
+            if r["gen"] == voice.gen:  # results of an older round do not overwrite the display
+                voice_ui.update(last_text=r["text"], last_match=j["category"], last_correct=j["correct"],
+                                stt_ms=r["stt_ms"])
+        voice_ui.update(enabled=voice.mic_ok and voice.state != "error",
+                        status=voice.error if voice.state == "error" else voice.state,
+                        listening=voice.listening and voice.state == "ready", level=voice.level,
+                        speaking=voice.in_speech)
 
     with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
                      min_track=args.min_track) as tracker:
@@ -347,6 +451,9 @@ def main():
                         game.update(now_ms, guesses, n_pts)
                 game.tick(now_ms)
                 flush_rounds(w, h)
+            if voice is not None:
+                handle_voice(now_ms)
+                flush_rounds(w, h)  # a correct spoken guess just ended the round
             if message is not None and now_ms > message_until:
                 message = None
 
@@ -362,6 +469,7 @@ def main():
                     saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
                     cam_fps=cam_fps, latency={st: timer.recent(st) for st in timer.samples},
                     guesses=guesses, round=game.info(now_ms) if game else None, message=message,
+                    voice=voice_ui,
                 ))
                 cv2.imshow(WINDOW, canvas)
                 key = cv2.waitKey(1) & 0xFF
@@ -405,6 +513,9 @@ def main():
                 elif action == "round:new":
                     game.start(now_ms, rng)  # a round still playing ends as "skipped" (not saved)
                     flush_rounds(w, h)
+                    round_utts, last_round = [], None
+                    if voice_ui is not None:
+                        voice_ui.update(last_text=None, last_match=None, last_correct=False)
                     # Cleared at the START of a round, not at the end, so the result banner still
                     # shows the finished drawing.
                     drawing.clear()
@@ -423,6 +534,8 @@ def main():
                 flush_rounds(w, h)  # save before the next frame can change the drawing
 
     t_stop = time.perf_counter()
+    if voice is not None:
+        voice.stop()
     cstats = cam.stats()
     cam.release()
     cv2.destroyAllWindows()
@@ -438,7 +551,9 @@ def main():
            + (f"_track{args.min_track:g}" if args.min_track != 0.5 else "")
            + (f"_{args.finger_method}" if args.finger_method != "distance" else "")
            + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")
-           + (("_cls" + (f"_threads{args.threads}" if args.threads else "")) if cnn else "_nocls")).lower()
+           + (("_cls" + (f"_threads{args.threads}" if args.threads else "")) if cnn else "_nocls")
+           + (f"_voice_{args.whisper_size}" + (f"_stt{args.stt_threads}" if args.stt_threads != 2 else "")
+              if voice is not None else "")).lower()
     timer.save_csv(args.results / f"day1_latency_{tag}.csv")
     print("\n" + timer.to_markdown())
     if cnn is not None:
@@ -458,6 +573,12 @@ def main():
               f"| time up {outc.count('time_up')} | skipped {outc.count('skipped')} "
               f"| median t_lock {med_lock}")
         print(f"Round log: {rpath}  ({rounds_saved} round drawings saved to {args.rounds_out})")
+        if voice is not None:
+            vpath = args.results / f"day5_rounds_{tag}.csv"
+            write_voice_rounds(vpath, game.rounds)
+            fv = sum(1 for r in game.rounds if r.get("friend_via") == "voice")
+            print(f"Voice round log: {vpath}  (friend wins by voice: {fv}; mic overflows "
+                  f"{voice.n_overflows}, dropped utterances {voice.n_dropped_utts})")
 
     # Capture summary (steady state: counters were reset after the warm-up frames).
     loop_fps = (n_frames - n_warm) / (t_stop - t_warm) if t_warm and t_stop > t_warm else None

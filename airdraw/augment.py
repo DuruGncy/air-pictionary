@@ -326,6 +326,62 @@ class AugmentedBatches:
         return x[:, None], self.labels[idx], int(aug.sum()), fail
 
 
+class AugmentedSeqBatches:
+    """Stroke-sequence counterpart of `AugmentedBatches` (Day 5 GRU): item = (epoch, batch_no, idx).
+
+    Each sample is augmented with probability `p` exactly like the CNN path, but the final step is
+    `airdraw.seq.encode` instead of `rasterize`:
+        store strokes (QD simplified 0..255) -> augment() (= augment_raw + simplify_like_quickdraw,
+        the air-drawing simplification) -> encode(max_len)
+    Non-augmented samples (and failures, counted) use `encode(store.get(i))`, which is exactly the
+    clean training encoding. Sequences are right-padded to the longest AUGMENTED length in the batch.
+    RNG seeded from (seed, epoch, batch_no): independent of worker count / scheduling.
+
+    Returns (x float32 (B,T,5), lengths int64 (B,), y int64 (B,), n_aug, n_fail, n_trunc, n_points), with
+    n_trunc / n_points counted over augmented samples before the length cap.
+    """
+
+    def __init__(self, store: StrokeStore, labels: np.ndarray, cfg: AugmentConfig, p: float = 1.0,
+                 seed: int = 0, max_len: int | None = None):
+        from .seq import MAX_LEN
+        assert len(labels) == len(store)
+        self.store, self.labels, self.cfg, self.p, self.seed = store, np.asarray(labels, np.int64), cfg, p, seed
+        self.max_len = MAX_LEN if max_len is None else max_len
+
+    def __len__(self):
+        return len(self.labels)
+
+    def __getitem__(self, item):
+        from .seq import N_FEATURES, encode, lengths_of
+        epoch, b, idx = item
+        rng = np.random.default_rng([self.seed, epoch, b])
+        aug = rng.random(len(idx)) < self.p
+        seqs, fail, trunc, pts = [], 0, 0, 0
+        for k, i in enumerate(idx):
+            d = self.store.get(int(i))
+            s = None
+            if aug[k]:
+                try:
+                    a = augment(d, self.cfg, rng)
+                    s = encode(a, max_len=self.max_len)
+                    if len(s) == 0:
+                        raise ValueError("empty augmented drawing")
+                    n = lengths_of(a)
+                    pts += n
+                    trunc += int(n > self.max_len)
+                except Exception:  # never kill a long run for one odd drawing; counted + reported
+                    fail += 1
+                    s = None
+            if s is None:
+                s = encode(d, max_len=self.max_len)
+            seqs.append(s)
+        L = np.array([len(s) for s in seqs], np.int64)
+        x = np.zeros((len(seqs), int(L.max()), N_FEATURES), np.float32)
+        for k, s in enumerate(seqs):
+            x[k, :len(s)] = s
+        return x, L, self.labels[np.asarray(idx)], int(aug.sum()), fail, trunc, pts
+
+
 def worker_init(_):
     """DataLoader worker init: one thread per worker for OpenCV (the workers ARE the parallelism)."""
     import cv2

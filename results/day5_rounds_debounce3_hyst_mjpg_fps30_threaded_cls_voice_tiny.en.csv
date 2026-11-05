@@ -1,0 +1,14 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final,friend_via,t_friend_correct_ms,t_friend_recognized_ms,n_utterances,n_wrong_guesses,n_late_utterances,stt_ms_median,transcripts
+cloud,friend,13520.6000,,,,0,,,voice,12498.6000,13520.6000,5,0,0,575.6000,"2.6s: And all it's. -> - | 5.4s: Cloth. -> - | 9.4s: Cloth. -> - | 10.3s: Crote. -> - | 12.5s: Cloud, it's a cloud. -> cloud"
+lightning,friend,7807.3000,,,,43,tree,0.4257,voice,6754.9000,7807.3000,3,0,0,644.4000,"2.9s: It's a... -> - | 5.0s: Let me see, let's light things. -> - | 6.8s: lightning. -> lightning"
+fish,friend,3104.1000,,,,0,,,voice,2112.3000,3104.1000,1,0,0,565.9000,2.1s: Fish. -> fish
+house,friend,9119.6000,,,,69,lightning,0.4164,voice,8028.2000,9119.6000,3,1,0,653.1000,"4.8s: 3. -> - | 6.1s: tree, no. -> tree | 8.0s: Is it a house? -> house"
+ladder,friend,7311.6000,,,,0,,,voice,6302.0000,7311.6000,2,0,0,593.8000,2.4s: How's that? -> - | 6.3s: It's a little ladder. -> ladder
+eye,friend,4608.1000,,,,0,,,voice,3571.3000,4608.1000,1,0,0,590.4000,"3.6s: Ah, eye. -> eye"
+star,friend,13311.9000,,,,0,,,voice,12277.5000,13311.9000,5,0,0,591.2000,"2.5s: Look at that, it's... -> - | 3.5s: It's in glory. -> - | 5.4s: Just a moment. -> - | 9.8s: Oh, is it the turn? -> - | 12.3s: I said to star. -> star"
+duck,friend,5200.0000,,,,0,,,voice,4176.1000,5200.0000,2,0,0,578.5000,1.8s: Quick. -> - | 4.2s: Duck. -> duck
+snowman,friend,3391.3000,,,,0,,,voice,2369.4000,3391.3000,1,0,0,618.7000,2.4s: It's just snowman. -> snowman
+eyeglasses,ai,9808.4000,9407.6000,9808.4000,0.9403,67,eyeglasses,0.9054,,,,2,0,0,650.0000,6.3s: It's an oven. -> - | 8.6s: Chances. -> -
+moustache,friend,15232.2000,12031.8000,,0.6517,89,key,0.3944,voice,14090.9000,15232.2000,3,1,0,681.8000,"8.1s: It's a tree, no other tree, okay? -> tree | 9.8s: It's something else. -> - | 14.1s: For no drugs like pear, moustache. -> moustache"
+hat,friend,8415.9000,,,,53,eyeglasses,0.4887,voice,7330.5000,8415.9000,2,0,0,642.5500,2.8s:  -> - | 7.3s: And the hat. -> hat
+ladder,ai,7007.8000,2704.0000,7007.8000,0.0851,47,ladder,0.7705,,,,0,0,0,,

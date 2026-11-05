@@ -1,0 +1,14 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final
+cloud,friend,13520.6000,,,,0,,
+lightning,friend,7807.3000,,,,43,tree,0.4257
+fish,friend,3104.1000,,,,0,,
+house,friend,9119.6000,,,,69,lightning,0.4164
+ladder,friend,7311.6000,,,,0,,
+eye,friend,4608.1000,,,,0,,
+star,friend,13311.9000,,,,0,,
+duck,friend,5200.0000,,,,0,,
+snowman,friend,3391.3000,,,,0,,
+eyeglasses,ai,9808.4000,9407.6000,9808.4000,0.9403,67,eyeglasses,0.9054
+moustache,friend,15232.2000,12031.8000,,0.6517,89,key,0.3944
+hat,friend,8415.9000,,,,53,eyeglasses,0.4887
+ladder,ai,7007.8000,2704.0000,7007.8000,0.0851,47,ladder,0.7705
