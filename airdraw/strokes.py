@@ -74,8 +74,8 @@ def _resample(pts: np.ndarray, spacing: float = 1.0) -> np.ndarray:
     return np.stack([np.interp(s, cum, pts[:, 0]), np.interp(s, cum, pts[:, 1])], axis=1)
 
 
-def rdp(pts: np.ndarray, epsilon: float) -> np.ndarray:
-    """Ramer-Douglas-Peucker (iterative, numpy). Keeps first and last point."""
+def _rdp_reference(pts: np.ndarray, epsilon: float) -> np.ndarray:
+    """Ramer-Douglas-Peucker (iterative, numpy). Keeps first and last point. Reference implementation."""
     n = len(pts)
     if n < 3:
         return pts
@@ -104,7 +104,7 @@ def rdp(pts: np.ndarray, epsilon: float) -> np.ndarray:
 
 
 # ----------------------------------------------------------------------------- source adapters
-def simplify_like_quickdraw(strokes, epsilon: float = 2.0) -> list[list[list[int]]]:
+def _simplify_like_quickdraw_reference(strokes, epsilon: float = 2.0) -> list[list[list[int]]]:
     """Convert a RAW drawing (e.g. an air drawing in camera pixels) to the Quick, Draw! simplified format.
 
     Reproduces the documented Quick, Draw! simplification so air drawings land in exactly the same
@@ -133,7 +133,7 @@ def simplify_like_quickdraw(strokes, epsilon: float = 2.0) -> list[list[list[int
     for a in arrs:
         p = (a - mn) * scale
         p = _resample(p, 1.0)
-        p = rdp(p, epsilon)
+        p = _rdp_reference(p, epsilon)
         p = np.clip(np.round(p), 0, 255)
         # Rounding can create consecutive duplicates; drop them (keeps >= 1 point).
         if len(p) > 1:
@@ -153,7 +153,7 @@ def normalize(strokes) -> list[list[list[int]]]:
     return _to_lists([np.round(a) for a in _clean(strokes)])
 
 
-def prepare(record: dict, source: str) -> list[list[list[int]]]:
+def prepare(record: dict, source: str, reference: bool = False) -> list[list[list[int]]]:
     """Record -> normalized strokes. source='quickdraw' (simplified data) or 'air' (raw recordings).
 
     Air drawings are in image coordinates (y down), same as Quick, Draw!, and the app already
@@ -163,7 +163,7 @@ def prepare(record: dict, source: str) -> list[list[list[int]]]:
     if source == "quickdraw":
         return normalize(strokes)
     if source == "air":
-        return simplify_like_quickdraw(strokes)
+        return simplify_like_quickdraw(strokes, reference=reference)
     raise ValueError(f"unknown source {source!r} (expected 'quickdraw' or 'air')")
 
 
@@ -208,7 +208,7 @@ def truncate(strokes, frac: float) -> list[list[list[int]]]:
 
 
 # ----------------------------------------------------------------------------- rasterizer
-def rasterize(strokes, size: int = 28, line_width: int = LINE_WIDTH, pad: int = PAD) -> np.ndarray:
+def _rasterize_reference(strokes, size: int = 28, line_width: int = LINE_WIDTH, pad: int = PAD) -> np.ndarray:
     """Normalized strokes (0..255) -> (size, size) float32 image in [0, 1], white strokes on black.
 
     Drawn on a (256 + 2*pad)^2 canvas with anti-aliased lines, then INTER_AREA downsampling: the
@@ -229,6 +229,192 @@ def rasterize(strokes, size: int = 28, line_width: int = LINE_WIDTH, pad: int = 
         for a in arrs:
             p = np.round((a + offset) * f).astype(np.int32)
             if len(p) == 1:
+                cv2.circle(canvas, tuple(int(v) for v in p[0]), int(round(line_width / 2 * f)),
+                           255, -1, cv2.LINE_AA, _SHIFT)
+            else:
+                cv2.polylines(canvas, [p.reshape(-1, 1, 2)], False, 255, line_width, cv2.LINE_AA, _SHIFT)
+    img = cv2.resize(canvas, (size, size), interpolation=cv2.INTER_AREA)
+    return img.astype(np.float32) / 255.0
+
+
+# ----------------------------------------------------------------------------- fast paths (Day 6)
+# Day 6 latency work. Profiling the live preprocess (scripts/profile_preprocess.py) showed RDP at ~45-65 %
+# of prepare+rasterize (one small numpy round trip per RDP split, on strokes that the 1 px resample
+# inflates ~5-15x). cv2.resize INTER_AREA is a fixed ~0.33 ms of the rasterizer (OpenCV's generic
+# non-integer area path); a numpy replica was bit-exact but slower, so it stays.
+# Everything below is BIT-IDENTICAL to the `_reference` functions (tests/test_strokes_equiv.py checks
+# every air prefix, ~2000 Quick, Draw! drawings, random drawings and edge cases): same float64 operations
+# on the same operands, only batched differently. The training data path depends on it.
+def _clean_concat(strokes) -> tuple[np.ndarray, list[int]]:
+    """Same points as `_clean`, concatenated: (N, 2) float64 + per-stroke lengths (all > 0)."""
+    xs_all: list = []
+    ys_all: list = []
+    lens: list[int] = []
+    for s in strokes:
+        if s is None or len(s) < 2:
+            continue
+        xs, ys = s[0], s[1]
+        n = min(len(xs), len(ys))
+        if n == 0:
+            continue
+        xs_all.extend(xs if len(xs) == n else xs[:n])
+        ys_all.extend(ys if len(ys) == n else ys[:n])
+        lens.append(n)
+    if not lens:
+        return np.zeros((0, 2), np.float64), []
+    pts = np.empty((len(xs_all), 2), np.float64)
+    pts[:, 0] = np.asarray(xs_all, dtype=np.float64)
+    pts[:, 1] = np.asarray(ys_all, dtype=np.float64)
+    ok = np.isfinite(pts).all(axis=1)
+    if not ok.all():  # rare: drop non-finite points, then strokes that became empty (as `_clean`)
+        cnt = np.add.reduceat(ok.astype(np.int64), np.cumsum([0] + lens[:-1]))
+        pts = pts[ok]
+        lens = [int(c) for c in cnt if c > 0]
+    return pts, lens
+
+
+def _rdp_mask(pts: np.ndarray, seg_i: np.ndarray, seg_j: np.ndarray, epsilon: float, keep: np.ndarray) -> None:
+    """RDP on many independent index ranges [i, j] of `pts` at once, marking kept points in `keep`.
+
+    Breadth-first instead of the reference's depth-first stack: every pending segment of one tree level
+    is processed in a single batch of numpy calls. The split decision of a segment depends only on its
+    own points, so the processing order cannot change the result. Per point the arithmetic is the
+    reference's exactly (dx*(py-ay) - dy*(px-ax), abs, / hypot), and the split point is the FIRST
+    maximum (np.argmax semantics).
+
+    The loop is call-overhead bound (each numpy call costs ~2-6 us on these array sizes, a level has
+    a few hundred to a few thousand points), hence the in-place ops and the tie shortcut below.
+    """
+    x = pts[:, 0]
+    y = pts[:, 1]
+    ar = np.arange(len(pts) + 1)
+    gap = seg_j - seg_i
+    sel = gap >= 2
+    seg_i, seg_j, lens = seg_i[sel], seg_j[sel], gap[sel]
+    while len(seg_i):
+        lens -= 1  # interior points per segment (>= 1)
+        ends = lens.cumsum()
+        offs = ends - lens
+        total = int(ends[-1])
+        sid = ar[:len(seg_i)].repeat(lens)  # segment of every interior point
+        idx = (seg_i - offs)[sid]
+        idx += ar[1:total + 1]  # point index: seg_i + 1 + position within the segment
+        ax, ay = x[seg_i], y[seg_i]
+        dx = x[seg_j] - ax
+        dy = y[seg_j] - ay
+        norm = np.hypot(dx, dy)
+        rx = x[idx] - ax[sid]  # px - ax
+        ry = y[idx] - ay[sid]  # py - ay
+        dist = dx[sid] * ry
+        dist -= dy[sid] * rx
+        np.abs(dist, out=dist)
+        if norm.min() == 0:  # closed loop / coincident ends: distance to the point (reference branch)
+            zero = norm == 0
+            dist /= np.where(zero, 1.0, norm)[sid]
+            zp = zero[sid]
+            dist[zp] = np.hypot(rx[zp], ry[zp])
+        else:
+            dist /= norm[sid]
+        mx = np.maximum.reduceat(dist, offs)
+        split = mx > epsilon
+        if not np.count_nonzero(split):
+            break
+        cand = np.flatnonzero(dist == mx[sid])
+        if len(cand) == len(seg_i):  # no ties: exactly one maximum per segment
+            first = cand[split]
+        else:  # ties: the first maximum of each segment, like np.argmax
+            first = np.minimum.reduceat(np.where(dist == mx[sid], ar[:total], total), offs)[split]
+        m = idx[first]
+        keep[m] = True
+        ni = np.concatenate([seg_i[split], m])
+        nj = np.concatenate([m, seg_j[split]])
+        gap = nj - ni
+        sel = gap >= 2
+        seg_i, seg_j, lens = ni[sel], nj[sel], gap[sel]
+
+
+def rdp(pts: np.ndarray, epsilon: float) -> np.ndarray:
+    """Ramer-Douglas-Peucker. Keeps first and last point. Bit-identical to `_rdp_reference`, batched."""
+    n = len(pts)
+    if n < 3:
+        return pts
+    keep = np.zeros(n, dtype=bool)
+    keep[0] = keep[-1] = True
+    _rdp_mask(pts, np.array([0]), np.array([n - 1]), epsilon, keep)
+    return pts[keep]
+
+
+def simplify_like_quickdraw(strokes, epsilon: float = 2.0, reference: bool = False) -> list[list[list[int]]]:
+    """Raw drawing -> Quick, Draw! simplified format. See `_simplify_like_quickdraw_reference` for the recipe.
+
+    Same steps and arithmetic, but all strokes share one array: one align/scale, ONE batched RDP over
+    every stroke, one round/clip/dedupe and one int conversion. `reference=True` runs the old code.
+    """
+    if reference:
+        return _simplify_like_quickdraw_reference(strokes, epsilon)
+    pts, lens = _clean_concat(strokes)
+    if not lens:
+        return []
+    mn = pts.min(axis=0)
+    extent = float((pts.max(axis=0) - mn).max())
+    scale = 255.0 / extent if extent > 0 else 0.0
+    pts = (pts - mn) * scale
+    # 1 px resample per stroke (cumsum/interp are per-stroke sequences: kept as the reference function).
+    res = []
+    o = 0
+    for n in lens:
+        res.append(_resample(pts[o:o + n], 1.0))
+        o += n
+    rlens = np.array([len(r) for r in res])
+    allr = np.concatenate(res) if len(res) > 1 else res[0]
+    starts = np.cumsum(rlens) - rlens
+    stops = starts + rlens - 1
+    keep = np.zeros(len(allr), dtype=bool)
+    keep[starts] = True
+    keep[stops] = True
+    _rdp_mask(allr, starts, stops, epsilon, keep)
+    kept = np.clip(np.round(allr[keep]), 0, 255)
+    # per-stroke lengths after RDP, then drop consecutive duplicates WITHIN a stroke (first point kept)
+    klens = np.add.reduceat(keep.astype(np.int64), starts)
+    kstarts = np.cumsum(klens) - klens
+    mask = np.ones(len(kept), dtype=bool)
+    if len(kept) > 1:
+        mask[1:] = ~np.all(kept[1:] == kept[:-1], axis=1)
+    mask[kstarts] = True
+    flens = np.add.reduceat(mask.astype(np.int64), kstarts).tolist()
+    ints = kept[mask].astype(int)
+    xs = ints[:, 0].tolist()
+    ys = ints[:, 1].tolist()
+    out = []
+    o = 0
+    for n in flens:
+        out.append([xs[o:o + n], ys[o:o + n]])
+        o += n
+    return out
+
+
+def rasterize(strokes, size: int = 28, line_width: int = LINE_WIDTH, pad: int = PAD,
+              reference: bool = False) -> np.ndarray:
+    """Normalized strokes (0..255) -> (size, size) float32 image in [0, 1]. See `_rasterize_reference`.
+
+    Same drawing calls on the same int32 points; the only change is one array conversion + one
+    offset/round for all strokes instead of one per stroke. `reference=True` runs the old code.
+    """
+    if reference:
+        return _rasterize_reference(strokes, size, line_width, pad)
+    canvas_n = 256 + 2 * pad
+    canvas = np.zeros((canvas_n, canvas_n), dtype=np.uint8)
+    pts, lens = _clean_concat(strokes)
+    if lens:
+        mn, mx = pts.min(axis=0), pts.max(axis=0)
+        offset = (canvas_n - 1) / 2.0 - (mn + mx) / 2.0
+        f = 1 << _SHIFT
+        p_all = np.round((pts + offset) * f).astype(np.int32)
+        o = 0
+        for n in lens:
+            p = p_all[o:o + n]
+            o += n
+            if n == 1:
                 cv2.circle(canvas, tuple(int(v) for v in p[0]), int(round(line_width / 2 * f)),
                            255, -1, cv2.LINE_AA, _SHIFT)
             else:

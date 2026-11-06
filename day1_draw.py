@@ -51,6 +51,7 @@ import csv
 import json
 import random
 import time
+from datetime import datetime
 from collections import deque
 from pathlib import Path
 
@@ -149,8 +150,14 @@ def main():
     ap.add_argument("--lock-frames", type=int, default=3,
                     help="... for this many consecutive classifications")
     ap.add_argument("--round-seconds", type=float, default=20, help="round length")
-    ap.add_argument("--threads", type=int, default=None,
-                    help="torch intra-op threads for the CNN (default: torch default)")
+    ap.add_argument("--threads", type=int, default=1,
+                    help="torch intra-op threads for the CNN (default: 1, Day 6: more torch/ORT threads slow MediaPipe hand tracking by ~3 ms)")
+    ap.add_argument("--backend", choices=["torch", "onnx", "onnx-int8", "onnx-int8dyn"], default=None,
+                    help="classifier inference backend (ONNX = CNN only) (default: onnx for CNN checkpoints, torch for GRU; "
+                         "if the .onnx file is missing or the model is a GRU, falls back to torch with a message; "
+                         "an explicit value never falls back. Day 6: onnx 4-5x faster forward, identical predictions)")
+    ap.add_argument("--reference-preprocess", action="store_true",
+                    help="use the old (pre-optimization) slower preprocessing, for the before/after comparison")
     ap.add_argument("--rounds-out", type=Path, default=Path("data/air_rounds"),
                     help="where finished round drawings go (never data/air: that is the frozen test set)")
     ap.add_argument("--voice", action="store_true",
@@ -162,6 +169,7 @@ def main():
     ap.add_argument("--mic", type=int, default=None,
                     help="sounddevice input device index (default: system default mic)")
     args = ap.parse_args()
+    run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")  # taken at program start; ends every result file name
     if args.voice and args.no_classifier:
         ap.error("--voice needs rounds, which need the classifier (drop --no-classifier)")
     if not args.no_classifier and not args.model.exists():
@@ -179,12 +187,28 @@ def main():
     categories = read_categories()
     cnn, game = None, None  # live doodle classifier + round logic (None with --no-classifier)
     if not args.no_classifier:
-        from airdraw.classifier import LiveClassifier  # imports torch: only when needed
-        cnn = LiveClassifier(args.model, k=3, threads=args.threads, timer=timer)
+        from airdraw.classifier import load_classifier  # imports torch: only when needed
+        load_kw = dict(k=3, threads=args.threads, timer=timer, reference_preprocess=args.reference_preprocess)
+        if args.backend is None:
+            # Default: ONNX for CNN checkpoints; GRU (ValueError) or missing .onnx (FileNotFoundError) -> torch.
+            try:
+                cnn = load_classifier(args.model, backend="onnx", **load_kw)
+                args.backend = "onnx"
+            except ValueError as e:
+                print(f"backend: onnx not available for {args.model} ({e}); using torch")
+                args.backend = "torch"
+            except FileNotFoundError as e:
+                print(f"backend: {e}\n  -> falling back to torch (run export_onnx.py to enable onnx)")
+                args.backend = "torch"
+            if args.backend == "torch":
+                cnn = load_classifier(args.model, backend="torch", **load_kw)
+        else:
+            cnn = load_classifier(args.model, backend=args.backend, **load_kw)
         game = Game(cnn.class_names, duration_ms=args.round_seconds * 1000, threshold=args.threshold,
                     lock_frames=args.lock_frames)
         shape = f"{cnn.size}x{cnn.size}" if cnn.size else f"{cnn.arch}, max_len {cnn.max_len}"
-        print(f"classifier: {args.model} ({len(cnn.class_names)} classes, {shape})")
+        print(f"classifier: {args.model} ({len(cnn.class_names)} classes, {shape}) | backend {args.backend} "
+              f"| preprocess {'reference (old)' if args.reference_preprocess else 'optimized'}")
     voice, matcher = None, None  # Day 5: spoken guesses (None without --voice)
     if args.voice:
         from airdraw.matching import GuessMatcher
@@ -334,6 +358,7 @@ def main():
 
             # sync: the read itself; threaded: waiting for a frame we haven't processed yet.
             ok, frame, cinfo = cam.read()
+            t_got = time.perf_counter()  # frame in hand: everything after this is work, not waiting
             if not ok:
                 print("Camera read failed (no new frame).")
                 break
@@ -476,6 +501,10 @@ def main():
 
             t_end = time.perf_counter()
             timer.add("frame_total", (t_end - t_frame) * 1000.0)
+            # busy = time from "frame in hand" (just after cam.read() returns) to the end of the
+            # iteration, i.e. frame_total minus the camera wait, measured directly with two
+            # timestamps (exact; includes untimed bookkeeping and cv2.waitKey).
+            timer.add("busy", (t_end - t_got) * 1000.0)
             # With threaded capture, 1/frame_ms is not the FPS (capture overlaps
             # processing), so count frames over wall-clock time instead.
             t_ends.append(t_end)
@@ -543,7 +572,7 @@ def main():
     args.results.mkdir(parents=True, exist_ok=True)
     # Tag with the settings at quit time (they can be changed live) plus the capture
     # config, so before/after runs don't overwrite each other.
-    tag = (f"debounce{debouncer.k}" + ("_hyst" if classifier.hysteresis else "")
+    tag = (f"debounce{args.debounce}" + ("_hyst" if classifier.hysteresis else "")
            + f"_{fourcc or 'default'}" + (f"_fps{fps_req:g}" if fps_req else "")
            + f"_{args.capture}"
            + (f"_det{args.min_det:g}" if args.min_det != 0.5 else "")
@@ -551,11 +580,25 @@ def main():
            + (f"_track{args.min_track:g}" if args.min_track != 0.5 else "")
            + (f"_{args.finger_method}" if args.finger_method != "distance" else "")
            + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")
-           + (("_cls" + (f"_threads{args.threads}" if args.threads else "")) if cnn else "_nocls")
+           + (("_cls" + (f"_threads{args.threads}" if args.threads else "")
+               + f"_{args.model.stem}_{args.backend}" + ("_refprep" if args.reference_preprocess else ""))
+              if cnn else "_nocls")
            + (f"_voice_{args.whisper_size}" + (f"_stt{args.stt_threads}" if args.stt_threads != 2 else "")
-              if voice is not None else "")).lower()
+              if voice is not None else "")).lower() + f"_{run_stamp}"
+    # Never overwrite: if any file of this run's tag exists, suffix _2, _3, ... (same tag everywhere).
+    _pats = ["day1_latency_{}.csv", "day1_capture_{}.json", "day3_rounds_{}.csv", "day5_rounds_{}.csv",
+             "day1_gestures_{}.csv", "day1_landmarks_{}.npz"]
+    base_tag, n_dup = tag, 1
+    while any((args.results / p.format(tag)).exists() for p in _pats):
+        n_dup += 1
+        tag = f"{base_tag}_{n_dup}"
     timer.save_csv(args.results / f"day1_latency_{tag}.csv")
     print("\n" + timer.to_markdown())
+    _sm = timer.summary()
+    _part = lambda st: (f"{st} {_sm[st]['median']:.1f}/{_sm[st]['p95']:.1f}" if st in _sm else f"{st} n/a")
+    _fps = f"{(n_frames - n_warm) / (t_stop - t_warm):.1f}" if t_warm and t_stop > t_warm else "n/a"
+    print("Summary (median/p95 ms): " + " | ".join(_part(st) for st in
+          ("hand_tracking", "preprocess", "cnn", "busy")) + f" | loop FPS {_fps}")
     if cnn is not None:
         print(f"\nClassifications: {n_classified} over {n_frames} frames (only when the drawing changed)")
     if game is not None and game.rounds:

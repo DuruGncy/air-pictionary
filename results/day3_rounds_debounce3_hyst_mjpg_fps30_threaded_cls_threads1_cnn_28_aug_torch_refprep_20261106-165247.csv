@@ -1,0 +1,7 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final
+crown,ai,6303.9000,5312.2000,6303.9000,0.7059,34,crown,0.8594
+moon,ai,4607.3000,3407.6000,4607.3000,0.2500,16,moon,0.6718
+cat,time_up,20000.0000,,,,131,tree,0.3935
+ice cream,ai,11615.7000,11424.1000,11615.7000,0.9753,81,ice cream,0.9996
+tree,ai,8911.8000,8703.5000,8911.8000,0.9661,59,tree,0.9487
+bird,ai,12816.6000,6512.4000,12816.6000,0.2254,71,bird,0.7262

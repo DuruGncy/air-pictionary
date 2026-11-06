@@ -1,0 +1,26 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_cnn_28_aug_torch_refprep_20261106-165051",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 9.90314546849691,
+  "camera_fps": 10.399523701577557,
+  "delivered": 886,
+  "consumed": 879,
+  "dropped": 7,
+  "dropped_pct": 0.7900677200902935,
+  "duplicates": 0
+}

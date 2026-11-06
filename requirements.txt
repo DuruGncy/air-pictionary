@@ -7,3 +7,7 @@ torch>=2.6  # CPU wheel: pip install torch --index-url https://download.pytorch.
 # av 19.0.2, tokenizers 0.23.3, onnxruntime 1.31.1; sounddevice 0.5.6 ships PortAudio in its wheel).
 faster-whisper>=1.2  # local Whisper STT (CTranslate2, int8 CPU); models download to models/whisper
 sounddevice>=0.5     # microphone input
+# Day 6 ONNX export + int8 quantization (checked: onnx 1.23.2 ships a cp312-abi3 win_amd64 wheel, works on 3.13;
+# export uses torch's legacy TorchScript exporter (dynamo=False), so onnxscript is NOT needed).
+onnx>=1.23           # export_onnx.py (export + onnxruntime.quantization)
+onnxruntime>=1.31    # ONNX backends in airdraw/classifier.py (was only a faster-whisper transitive dep)

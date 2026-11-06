@@ -36,12 +36,12 @@ Clean GitHub repo, strong README (problem, approach, results tables/charts, what
 - Day 3: live guesses + 20 s rounds. DONE (CNN live, round logic, 16 rounds logged; STT is Day 5).
 - Day 4: smoothing, augmentation, air-vs-screen tests. DONE (air-vs-screen gap ~0 pp on 90 test drawings, CI about -5 to +8; smoothing does not help; augmentation 95.6% vs 92.2% air test, McNemar p = 0.25, kept as default).
 - Day 5: stroke model, early-guess comparison, STT race. DONE (clean GRU collapses on air, 67.8% vs CNN 92.2%; augmentation recovers it to 84.4% but cnn_28_aug stays ahead, p = 0.013, 5x faster, and the sequence model does NOT guess earlier; voice rounds with tiny.en: friend won 11/13).
-- Day 6: latency, ONNX, quantization.
+- Day 6: latency, ONNX, quantization. DONE (end-to-end classify 4.04/7.51 -> 2.20/3.26 ms, 1.8x median, 2.3x p95; preprocess was the cost, bit-identical batched RDP; ONNX fp32 4-5x faster forward; int8 3.6x smaller but not faster; `--threads 1` fixes the MediaPipe contention; live default onnx + threads 1).
 - Day 7: README, charts, demo video.
 
 ## Environment
 - Windows 11, PowerShell, Python 3.13, venv `.venv` (run with `.venv\Scripts\python.exe`).
-- opencv 5.0, mediapipe 1.2.2, numpy 2.5, matplotlib.
+- opencv 5.0, mediapipe 1.2.2, numpy 2.5, matplotlib, onnx + onnxruntime (Day 6).
 - MediaPipe: Tasks API only (HandLandmarker, VIDEO running mode). The legacy `mp.solutions` module does not exist.
 - Before adding any dependency (torch, onnxruntime, faster-whisper...) check it has Python 3.13 Windows wheels.
 
@@ -58,7 +58,7 @@ Clean GitHub repo, strong README (problem, approach, results tables/charts, what
 - **`HandTracker` returns numpy (21,3) pixel coords**: backends can be swapped on Day 6 without touching game logic.
 
 ## Repo map
-- `day1_draw.py`: main app: threaded camera loop, gestures, drawing, dashboard, label-key gesture logging, live CNN/GRU guesses, 20 s round mode (`--model`, `--threads`), voice guessing (`--voice`, `--whisper-size`, default `tiny.en`), save to ndjson.
+- `day1_draw.py`: main app: threaded camera loop, gestures, drawing, dashboard, label-key gesture logging, live CNN/GRU guesses, 20 s round mode (`--model`, `--backend` default auto: onnx for CNN, torch for GRU or if the .onnx is missing, `--threads` default 1, `--reference-preprocess` for before/after), voice guessing (`--voice`, `--whisper-size`, default `tiny.en`), save to ndjson.
 - `analyze_day1.py`: gesture reliability from a labelled CSV (per-gesture accuracy + flicker/min, 500 ms grace).
 - `airdraw/hand_tracker.py`: MediaPipe HandLandmarker wrapper (Tasks API), downloads model to `models/` if missing.
 - `airdraw/gestures.py`: finger extension, gesture classification, hysteresis `GestureClassifier`, `Debouncer`.
@@ -70,7 +70,9 @@ Clean GitHub repo, strong README (problem, approach, results tables/charts, what
 - `airdraw/metrics.py`: `StageTimer` (per-stage latency, summary, markdown, CSV).
 - `airdraw/ui.py`: OpenCV dashboard (sliders, toggles, buttons, status, latency).
 - `airdraw/camera.py`: threaded camera reader, newest frame only.
-- `airdraw/classifier.py`: `LiveClassifier` (preprocess = simplify+RDP+rasterize, model forward, top-3), training-identical input path; `load_classifier` loads either a CNN or a GRU checkpoint; stages `preprocess` and `cnn` timed.
+- `airdraw/classifier.py`: `LiveClassifier` (preprocess = simplify+RDP+rasterize, model forward, top-3), training-identical input path; `load_classifier` loads either a CNN or a GRU checkpoint; stages `preprocess` and `cnn` timed; `backend` (torch/onnx) and `reference_preprocess` options (optimized batched-RDP preprocess is bit-identical to the reference).
+- `export_onnx.py`: exports `cnn_28_aug` to ONNX fp32 + static int8 QDQ (reduce_range) + dynamic int8 -> `models/*.onnx`, `results/day6_onnx_export.*`.
+- `scripts/profile_preprocess.py`: preprocess profile/breakdown. `scripts/bench_latency.py`: offline latency bench (preprocess old/new, forward per backend x threads, end-to-end) -> `results/day6_latency_bench.*`. `tests/test_strokes_equiv.py`, `tests/test_onnx.py`: equivalence tests.
 - `airdraw/seq.py`: stroke-sequence encoding `[dx,dy,new_stroke,x,y]` (cap 100 points) from the shared `prepare()` output, plus the `DoodleGRU` model (causal 2x Conv1d + 2-layer GRU).
 - `train_rnn.py`: trains the GRU on the verified Day 2 split, optional air-style augmentation -> `models/rnn_seq*.pt`, `results/day5_rnn_*`.
 - `eval_early.py`: early-guess replay (raw prefixes at 5% steps, full re-preprocessing, air + QD reference, paired tests) -> `results/day5_early_*`.
@@ -81,10 +83,10 @@ Clean GitHub repo, strong README (problem, approach, results tables/charts, what
 - `airdraw/game.py`: round state machine (20 s, AI locks at p >= 0.5 for 3 consecutive classifications, friend key, outcomes ai/friend/time_up/skipped).
 - `airdraw/categories.py`: reads `configs/categories.txt` (30 Quick, Draw! categories), shared by download, dataset build and the live app.
 - `bench_camera.py`: camera-alone benchmark, no processing.
-- `results/`: raw measurement CSVs (latency, gesture logs).
+- `results/`: raw measurement CSVs (latency, gesture logs); live result names include model, backend and a start timestamp (no more overwrites).
 - `NOTES.md`: engineering notes and tables that feed the README.
 - `data/air/`: the frozen air-drawing TEST set (never trained on). `data/air_rounds/`: drawings from live rounds, BIASED (the player adapts to the live guesses), NOT the test set; used only for round stats and preprocess-cost replay.
-- `models/`, `data/`: local only, gitignored. `models/cnn_28.pt` = Day 2 baseline; `models/cnn_28_aug.pt` = trained with air-style augmentation, live default (Day 4). `models/rnn_seq.pt` / `models/rnn_seq_aug.pt` = Day 5 GRU, clean / augmented (comparison only). `models/whisper/` = cached faster-whisper models. `data/stt_bench/` = recorded WAVs for the STT benchmark.
+- `models/`, `data/`: local only, gitignored. `models/cnn_28.pt` = Day 2 baseline; `models/cnn_28_aug.pt` = trained with air-style augmentation, live default (Day 4). `models/rnn_seq.pt` / `models/rnn_seq_aug.pt` = Day 5 GRU, clean / augmented (comparison only). `models/cnn_28_aug.onnx` (fp32, live default), `.int8.onnx`, `.int8dyn.onnx` = Day 6 exports. `models/whisper/` = cached faster-whisper models. `data/stt_bench/` = recorded WAVs for the STT benchmark.
 
 ## Conventions
 - Raw measurements go to `results/*.csv`; findings and tables go to `NOTES.md` (feeds the README).

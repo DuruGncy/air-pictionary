@@ -465,6 +465,93 @@ The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in th
 - **Whisper default: `tiny.en`** (`--whisper-size`).
 - README headline: for air drawings the input representation mattered more than the architecture; a stroke model needs air-style augmentation just to approach the image model and does not deliver the hoped-for earlier guesses.
 
+## Day 6: latency, ONNX, quantization
+
+Goal: cut the classifier cost and the MediaPipe contention measured on Day 3 without changing predictions. Machine: AMD Ryzen 7 5800H (16 logical cores, torch default 8 threads), Windows 11, Python 3.13.15, torch 2.15.0+cpu, onnxruntime 1.31.1, onnx 1.23.2, numpy 2.5.4. Offline numbers: `results/day6_latency_bench.md` (2240 raw air prefixes from `data/air` + `data/air_rounds`, 5% point steps, timing only; 30 warm-up samples skipped per cell; variants interleaved and randomized; repeat 3, 185 s). Export: `results/day6_onnx_export.md`.
+
+### Where the time went (`scripts/profile_preprocess.py --breakdown`)
+Preprocessing, not the CNN, was the classifier cost. Resampling to 1 px inflates the points 5-16x (e.g. 338 raw -> ~1600), and the old RDP issued one batch of numpy calls per split (~70 per drawing); RDP was 45-65% of preprocess. New: breadth-first batched RDP (~7.5 levels) plus batched align/round/dedupe in `airdraw/strokes.py`. The output is **bit-identical** (`tests/test_strokes_equiv.py`: 2240 air prefixes, 2010 QD drawings + 10,050 prefixes, 1500 synthetic drawings, edge cases), so the training path is untouched. Air test stays 86/90 = 95.6% for torch old/new preprocess, onnx and onnx-int8 (checked). A fixed ~1.3 ms floor remains (cv2.resize 288->28 ~0.33 ms + numpy call overhead).
+
+### Table H: Preprocess old vs new, by raw points (offline, ms)
+
+| raw points | n | old median / p95 | new median / p95 | speedup (median) |
+|---|---|---|---|---|
+| 1-50 | 2597 | 1.396 / 2.230 | 1.341 / 1.752 | 1.04x |
+| 51-100 | 1747 | 2.233 / 3.525 | 1.684 / 2.195 | 1.33x |
+| 101-200 | 1674 | 3.188 / 5.019 | 2.004 / 2.726 | 1.59x |
+| 201-300 | 492 | 4.774 / 7.301 | 2.417 / 3.152 | 1.98x |
+| 301+ | 180 | 6.362 / 9.959 | 2.827 / 3.624 | 2.25x |
+| all | 6690 | 2.177 / 5.576 | 1.670 / 2.709 | 1.30x |
+
+The cost slope per point is ~3x flatter (1-50 -> 301+ points: old +5.0 ms, new +1.5 ms), so long drawings no longer spike.
+
+### Table I: Model forward only (batch 1, median / p95 ms, >= 600 calls per cell)
+
+| model | variant | 1 thread | 2 | 4 | default |
+|---|---|---|---|---|---|
+| CNN | torch | 1.681 / 2.379 | 1.371 / 1.975 | 1.327 / 3.164 | 1.008 / 3.023 |
+| CNN | onnx fp32 | 0.367 / 0.475 | 0.243 / 0.402 | 0.191 / 0.298 | 0.182 / 0.362 |
+| CNN | onnx int8 static QDQ | 0.403 / 0.503 | 0.282 / 0.385 | 0.230 / 0.343 | 0.218 / 0.402 |
+| CNN | onnx int8 dynamic | 6.463 / 7.582 | 4.062 / 5.183 | 2.633 / 3.855 | 2.164 / 3.055 |
+| GRU, short (<=36 pts) | torch | 2.950 / 5.403 | - | - | 3.857 / 7.917 |
+| GRU, long (100 pts) | torch | 10.719 / 15.682 | - | - | 16.300 / 21.504 |
+
+ONNX fp32 is 4-5x faster than torch at one thread (1.68 -> 0.37 ms) with identical predictions. Torch at 1 thread costs only +0.4 ms forward versus default; ONNX at 1 thread is 0.37-0.5 ms anyway. The GRU is slower at default threads than at 1 (16.3 vs 10.7 ms at 100 points).
+
+### Table J: ONNX export and int8 (`export_onnx.py`, `cnn_28_aug.pt`)
+
+opset 17, legacy TorchScript exporter. Static int8: QDQ, per-channel int8 weights with `reduce_range=True` (7-bit), uint8 activations, MinMax calibration on 500 stratified Quick, Draw! TRAIN images (seed 0); the air set is report only, never used for calibration.
+
+| variant | size (KB) | max abs logit diff vs torch (QD / air) | QD test top-1 (n=30000) | QD agree w/ torch | air test top-1 (n=90) | air agree w/ torch |
+|---|---|---|---|---|---|---|
+| torch (.pt) | 508.6 | 0 / 0 | 92.99% | 100.00% | 95.56% | 100.00% |
+| onnx fp32 | 499.8 | 1.14e-05 / 6.68e-06 | 92.99% | 100.00% | 95.56% | 100.00% |
+| onnx int8 dynamic | 134.5 | 6.85e-01 / 2.70e-01 | 92.97% | 99.84% | 94.44% | 98.89% |
+| onnx int8 static QDQ | 140.0 | 3.31e+00 / 5.04e-01 | 92.95% | 99.38% | 95.56% | 100.00% |
+
+Static QDQ is 3.6x smaller but NOT faster: for a 127k-parameter CNN the Quantize/Dequantize nodes (28 of them) cost about what the int8 convolutions save. Without `reduce_range` the first static export lost ~2 pp on QD test (91.0%): u8s8 saturation on AVX2 CPUs without VNNI (the 5800H has none). Dynamic int8 uses the `ConvInteger` path and is 4-20x SLOWER than fp32 (negative result).
+
+### Table K: End-to-end `classify()` (preprocess + forward), offline replay, 1 thread, median / p95 ms
+
+| config | 1-50 | 51-100 | 101-200 | 201-300 | 301+ | all | preprocess / forward (median) |
+|---|---|---|---|---|---|---|---|
+| 1 torch + reference preprocess (Day 3 baseline) | 3.22 / 4.15 | 4.09 / 5.51 | 5.04 / 7.12 | 6.60 / 9.27 | 8.17 / 11.29 | 4.04 / 7.51 | 2.250 / 1.780 |
+| 2 torch + optimized preprocess | 3.15 / 3.75 | 3.53 / 4.10 | 3.85 / 4.64 | 4.30 / 5.17 | 4.74 / 5.62 | 3.53 / 4.69 | 1.744 / 1.771 |
+| 3 onnx fp32 + reference preprocess | 1.93 / 2.77 | 2.76 / 4.08 | 3.71 / 5.67 | 5.23 / 7.70 | 6.84 / 10.09 | 2.70 / 6.09 | 2.240 / 0.465 |
+| 4 onnx fp32 + optimized preprocess | 1.87 / 2.33 | 2.21 / 2.71 | 2.52 / 3.25 | 2.94 / 3.79 | 3.35 / 4.25 | 2.20 / 3.26 | 1.734 / 0.462 |
+| 5 onnx int8 + optimized preprocess | 1.86 / 2.33 | 2.19 / 2.71 | 2.51 / 3.17 | 2.95 / 3.80 | 3.33 / 4.19 | 2.19 / 3.22 | 1.732 / 0.452 |
+
+Speedup vs config 1 (median): 1.00x, 1.15x, 1.49x, 1.84x, 1.85x. Headline: **4.04 / 7.51 -> 2.20 / 3.26 ms per classification (1.8x median, 2.3x p95)**. Each change is isolated (1->2 preprocess, 1->3 ONNX, 4 both, 4->5 int8).
+
+### Table L: Live runs (median / p95 ms, first 30 samples per stage skipped)
+
+`busy` is a new stage: time from frame received to the end of the loop iteration (includes `waitKey(1)`, ~1 ms).
+
+| Run | hand_tracking | preprocess | cnn | render | busy |
+|---|---|---|---|---|---|
+| (a) torch, default threads, reference preprocess | 22.2 / 27.0 | 2.6 / 6.3 | 1.4 / 1.8 | 7.0 / 9.7 | 30.1 / 44.8 |
+| (b) torch, `--threads 1`, reference preprocess | 19.2 / 22.8 | 2.4 / 4.8 | 1.8 / 2.0 | 6.6 / 8.2 | 29.5 / 34.5 |
+| (c) torch, default threads, optimized preprocess | 21.2 / 25.2 | 1.9 / 2.6 | 1.2 / 1.6 | 6.6 / 8.9 | 29.7 / 37.4 |
+| (d) onnx fp32, `--threads 1`, optimized preprocess | 19.1 / 22.4 | 1.9 / 2.4 | 0.5 / 0.5 | 6.6 / 8.2 | 28.0 / 30.8 |
+
+- **Thread contention confirmed:** with torch at default threads MediaPipe is ~3 ms slower (22.2 vs 19.2 ms median); `--threads 1` brings it back to the Day 3 no-classifier level (19.6 ms).
+- **Live busy time per frame: 30.1 / 44.8 -> 28.0 / 30.8 ms;** the p95 drop is the main win (no more spikes on long drawings). Day 3 had busy p95 ~45 ms.
+- **FPS says nothing about our code:** the camera ran at ~10.4 fps in all four runs (dimmer light than Day 3's 15.6 fps, longer auto-exposure), loop ~9.9-10.0 fps. The busy time of 28 ms fits a 30 fps camera (33 ms) with ~5 ms headroom.
+- **Caveat:** each live run is a different drawing session (classification counts 272-522), so preprocess/busy p95 differences partly reflect drawing length. The offline replay (Table K) is the controlled comparison; the live runs confirm it.
+- Remaining budget: hand tracking ~19 ms + render ~6.6 ms dominate.
+
+### Reproduce
+- `export_onnx.py` -> `models/cnn_28_aug.onnx`, `.int8.onnx`, `.int8dyn.onnx` (local only) + `results/day6_onnx_export.*`
+- `scripts/profile_preprocess.py [--breakdown]`: preprocess profile
+- `scripts/bench_latency.py` -> `results/day6_latency_bench.{csv,md}`
+- `tests/test_strokes_equiv.py` (old vs new preprocess bit-identical), `tests/test_onnx.py` (ONNX vs torch agreement)
+- Live: `day1_draw.py --backend onnx --threads 1` (defaults); `--backend torch`, `--threads N`, `--reference-preprocess` reproduce the before rows. Result filenames now carry model, backend and a start timestamp (+ collision suffix).
+
+### Decisions
+- **Live default: `--backend onnx --threads 1`** with the optimized preprocess.
+- int8 kept as an option for size only (3.6x smaller, not faster); dynamic int8 not used.
+- Not done (output-changing, so they would need a new accuracy check): incremental caching of finished strokes, classifying less often, a smaller raster canvas, RDP without the 1 px resample. MediaPipe is the next bottleneck (GPU delegate, lite model, lower input resolution).
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
@@ -479,5 +566,10 @@ The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in th
 11. **Day 5: the sequence model did not guess earlier,** contrary to the hypothesis (median stable 60% vs 55% even on clean QD). Not a bug (the 100% point reproduces Day 4 exactly), but the GRU loss only looks at full drawings, so early-prefix behaviour was never optimised.
 12. **Day 5: accent and short-word STT errors.** One-syllable words (key, mug, car, van, pear, bird) are misheard at all three Whisper sizes. "dog" -> "duck" counts as a wrong guess because duck is a category. Bigger models were slower AND less accurate on this speaker (n=38, one voice).
 13. **Day 5: the VAD splits self-corrections.** "dog, no, cat" lost its last word at the pause. A hum also made the primed model hallucinate "the sun, the sun" until a `no_speech_prob > 0.6` rejection was added.
-14. **Result-file tag collisions overwrote earlier measurements three times** (Day 1 and Day 4): output names were built from a config tag that did not change between runs. Fix planned for Day 6.
+14. **Result-file tag collisions overwrote earlier measurements three times** (Day 1 and Day 4): output names were built from a config tag that did not change between runs. Fixed on Day 6: names now include model, backend and a start timestamp with a collision suffix.
 15. **Day 5: the dev set changed size between GRU runs (16 -> 22 drawings, added Day 5 rounds),** so dev rows are not comparable across runs. Test (n=90) is unchanged and is the only basis for the model comparison. The voice-race result (11/13 for the friend) compares different experiments (Day 3 key press vs Day 5 voice), one player.
+16. **Day 6: int8 lost ~2 pp on a non-VNNI CPU.** Static QDQ first gave 91.0% on QD test (vs 92.99%): u8s8 saturation on AVX2 without VNNI (Ryzen 7 5800H). `reduce_range=True` (7-bit weights) fixed it (99.4% agreement with torch on QD test, 100% on air).
+17. **Day 6: dynamic int8 was 4-20x slower than fp32** (ConvInteger path, 6.5 vs 0.37 ms at 1 thread). Negative result, not used.
+18. **Day 6: quantization brings nothing for a tiny CNN.** Static int8 is 3.6x smaller but not faster (0.40 vs 0.37 ms): Q/DQ overhead about equals the int8 savings on a 127k-parameter model.
+19. **Day 6: FPS is camera-capped and lighting-dependent (15.6 fps on Day 3, 10.4 fps now),** so FPS cannot show our gains; busy ms per frame is the honest metric.
+20. **Day 6: live runs are not paired** (different drawings per run, 272-522 classifications), so the offline replay on identical prefixes is the controlled comparison and the live runs only confirm it.

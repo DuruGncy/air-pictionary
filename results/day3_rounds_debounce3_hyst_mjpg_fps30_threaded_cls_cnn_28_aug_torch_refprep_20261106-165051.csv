@@ -1,0 +1,6 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final
+car,ai,10927.3000,10719.8000,10927.3000,0.9773,88,car,0.7729
+smiley face,ai,5008.2000,4304.6000,5008.2000,0.6667,12,smiley face,0.7535
+star,ai,14336.3000,14031.8000,14336.3000,0.9639,83,star,0.6311
+ladder,ai,11632.7000,7024.4000,11632.7000,0.0811,37,ladder,0.8037
+smiley face,ai,9824.0000,9424.3000,9824.0000,0.9111,45,smiley face,0.6949
