@@ -13,6 +13,12 @@ Rounds:    n = new round (random target, clears the drawing)   y = friend guesse
            --lock-frames consecutive classifications; otherwise time runs out after
            --round-seconds. Finished rounds (not skipped) are saved to --rounds-out, never to
            data/air (the frozen test set).
+Two screens (--two-screen): the drawer keeps this window (camera, word, timer); a second window
+           "Guesser" (fullscreen on the second monitor if there is one, --guesser-screen N to pick
+           it) shows only the drawing, the timer, the scores and the guesser's own voice
+           transcript. The AI's guesses are hidden on BOTH screens until it locks; the word and
+           the AI's guess timeline are revealed on the guesser screen only after the round.
+           Keys work in either window. Closing the Guesser window just stops showing it.
 Gesture eval (ground truth while you hold a pose):
            1 = draw  2 = hover  3 = palm  4 = no hand  0 = stop labelling
 
@@ -31,6 +37,9 @@ Examples:
   python day1_draw.py --threads 1          # CNN with one torch thread (tag _cls_threads1)
   python day1_draw.py --voice              # friend guesses by voice, whisper base.en (tag _voice_base.en)
   python day1_draw.py --voice --whisper-size tiny.en --stt-threads 1
+  python day1_draw.py --record             # demo video of the window -> recordings/<run tag>.mp4
+  python day1_draw.py --voice --two-screen # drawer + guesser screens (tag _twoscreen)
+  python day1_draw.py --voice --two-screen --record   # video = drawer | guesser side by side
 
 Capture before/after (each change measurable on its own; results are tagged per config):
   1) python day1_draw.py --fourcc none --fps 0 --capture sync   # Day 1 baseline
@@ -49,7 +58,9 @@ debouncing can be compared offline with eval_gestures_offline.py (no re-recordin
 import argparse
 import csv
 import json
+import queue
 import random
+import threading
 import time
 from datetime import datetime
 from collections import deque
@@ -62,13 +73,22 @@ from airdraw.camera import SyncCamera, ThreadedCamera, format_reported, open_cam
 from airdraw.categories import read_categories
 from airdraw.drawing import Drawing, append_ndjson, render_strokes
 from airdraw.filters import PointFilter
-from airdraw.game import PLAYING, Game
+from airdraw.game import PLAYING, Game, format_ai_history
 from airdraw.gestures import INDEX_TIP, METHODS, Debouncer, Gesture, GestureClassifier
 from airdraw.hand_tracker import HandTracker
 from airdraw.metrics import StageTimer
-from airdraw.ui import STATE_COLORS, Dashboard
+from airdraw.ui import STATE_COLORS, Dashboard, GuesserView, render_guesser_view
 
 WINDOW = "Air Pictionary"
+GUESSER_WINDOW = "Guesser"
+GUESSER_WINDOWED_SIZE = (960, 540)  # single-monitor fallback: window and frame are created at this size
+GUESSER_RECT_EVERY_S = 0.5  # re-read the Guesser window's client size this often (follows user resizes)
+RECORD_HEIGHT = 720  # --two-screen --record: drawer and guesser are scaled to this height, side by side
+RECORD_GUESSER_W = 1280  # ... the guesser sits in a FIXED 1280x720 box (letterboxed), so the video size
+#                          cannot change when the Guesser window is resized
+# The only voice_ui keys the guesser view may see (whitelist; everything else is dropped).
+GUESSER_VOICE_KEYS = ("enabled", "status", "listening", "level", "speaking", "last_text", "last_match",
+                      "last_correct")
 CLEAR_HOLD_MS = 1000
 BRUSH_COLORS = [(0, 0, 255), (255, 80, 0), (0, 170, 0), (20, 20, 20), (0, 140, 255)]  # BGR
 # Keys map to the same action names the dashboard buttons send.
@@ -80,13 +100,72 @@ KEY_ACTIONS = {
 }
 MESSAGE_MS = 3000  # how long a status message stays on screen
 ROUND_CSV_COLS = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms",
-                  "frac_points_first_correct", "n_points", "top1_final", "p_top1_final"]
+                  "frac_points_first_correct", "n_points", "top1_final", "p_top1_final", "ai_history"]
 # Day 5 (voice): the Day 3 columns plus the friend's side. Times are on the round clock (ms).
 # t_friend_correct_ms = end of the correct utterance (when the friend finished saying it);
 # t_friend_recognized_ms = when STT + matching delivered it (when the game could react).
 VOICE_CSV_COLS = ROUND_CSV_COLS + ["friend_via", "t_friend_correct_ms", "t_friend_recognized_ms",
                                    "n_utterances", "n_wrong_guesses", "n_late_utterances",
                                    "stt_ms_median", "transcripts"]
+
+
+def _csv_cell(r, c):
+    """One round-CSV cell: '' for None, 4 decimals for floats, ai_history in its compact form."""
+    v = r.get(c)
+    if c == "ai_history":
+        return format_ai_history(v)
+    return "" if v is None else (f"{v:.4f}" if isinstance(v, float) else v)
+
+
+def guesser_voice(voice_ui, game):
+    """voice_ui reduced to what the guesser may see (whitelisted keys).
+
+    voice_ui never holds the target while PLAYING except as a correct match, and a correct match
+    ends the round before rendering (flush_rounds runs first). Defensive anyway: if the round is
+    still playing and the shown match equals the target, the match is dropped.
+    """
+    if voice_ui is None:
+        return None
+    v = {k: voice_ui.get(k) for k in GUESSER_VOICE_KEYS}
+    if game is not None and game.state == PLAYING and v["last_match"] == game.target:
+        v.update(last_match=None, last_correct=False)
+    return v
+
+
+def side_by_side(left, right, height=RECORD_HEIGHT, right_w=RECORD_GUESSER_W):
+    """Drawer scaled to `height`, guesser letterboxed into a fixed right_w x height box, concatenated.
+
+    The output width depends only on the drawer frame (constant) and right_w, never on the guesser
+    frame's size or aspect, so a recording keeps one size even if the Guesser window is resized.
+    """
+    lw = max(2, int(round(left.shape[1] * height / left.shape[0])) // 2 * 2)  # even width for codecs
+    lf = cv2.resize(left, (lw, height), interpolation=cv2.INTER_AREA)
+    sc = min(right_w / right.shape[1], height / right.shape[0])
+    rw, rh = max(1, int(round(right.shape[1] * sc))), max(1, int(round(right.shape[0] * sc)))
+    box = np.zeros((height, right_w, 3), np.uint8)
+    x0, y0 = (right_w - rw) // 2, (height - rh) // 2
+    box[y0:y0 + rh, x0:x0 + rw] = cv2.resize(right, (rw, rh), interpolation=cv2.INTER_AREA)
+    return cv2.hconcat([lf, box])
+
+
+def window_client_size(name):
+    """Client size (w, h) of an OpenCV window, or None if the call fails or returns nonsense."""
+    try:
+        _, _, w, h = cv2.getWindowImageRect(name)
+    except cv2.error:
+        return None
+    return (int(w), int(h)) if w > 0 and h > 0 else None
+
+
+def parse_size(s):
+    """'WxH' -> (W, H) for argparse."""
+    try:
+        w, h = (int(v) for v in s.lower().split("x"))
+        if w > 0 and h > 0:
+            return w, h
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError(f"expected WxH, e.g. 1920x1080, got {s!r}")
 
 
 WARMUP_FRAMES = 30  # same as StageTimer.summary(skip_first): model init, auto exposure
@@ -110,8 +189,95 @@ def write_voice_rounds(path, rounds):
                 transcripts=" | ".join(
                     f"{u['t_speech_end_ms'] / 1000:.1f}s{' late' if u.get('late') else ''}: "
                     f"{u['text']} -> {u['category'] or '-'}" for u in utts))}
-            wr.writerow(["" if row.get(c) is None else
-                         (f"{row[c]:.4f}" if isinstance(row[c], float) else row[c]) for c in VOICE_CSV_COLS])
+            wr.writerow([_csv_cell(row, c) for c in VOICE_CSV_COLS])
+
+
+class Recorder:
+    """Real-time video recording of the frames shown in the window (cv2.VideoWriter in a thread).
+
+    The loop rate varies (camera-capped), so the file uses a fixed fps and each shown frame is
+    written as many times as wall-clock time requires (frames_written >= elapsed * fps), which
+    makes the video duration equal the wall time. The main thread only does that bookkeeping and
+    a frame copy; encoding runs in a background thread behind a bounded queue (frames are dropped
+    and counted if it falls behind). The size is fixed by the first frame; later frames of another
+    size are resized.
+    """
+
+    def __init__(self, path, fps=30.0, max_queue=60):
+        self.path, self.fps = Path(path), float(fps)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.q = queue.Queue(maxsize=max_queue)
+        self.t0 = None
+        self.scheduled = 0   # output frames requested so far (accepted into the queue)
+        self.written = 0     # output frames actually written by the thread
+        self.dropped = 0     # output frames lost because the queue was full
+        self.size = None
+        self.writer = None
+        self.thread = None
+        self.last = None
+        self.error = None
+
+    def _open(self, size):
+        w, h = size
+        for ext, code in ((".mp4", "mp4v"), (".avi", "MJPG")):
+            path = self.path.with_suffix(ext) if ext != self.path.suffix else self.path
+            if ext == ".avi" and self.path.suffix == ".mp4":
+                print(f"record: mp4v failed to open, falling back to MJPG .avi ({path})")
+            wr = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*code), self.fps, (w, h))
+            if wr.isOpened():
+                self.path, self.writer = path, wr
+                return
+            wr.release()
+        raise RuntimeError("record: no video codec could be opened")
+
+    def _run(self):
+        while True:
+            item = self.q.get()
+            if item is None:
+                return
+            frame, n = item
+            try:
+                for _ in range(n):
+                    self.writer.write(frame)
+                    self.written += 1
+            except Exception as e:  # keep draining so the main loop never blocks
+                self.error = e
+
+    def add(self, frame, now=None):
+        """Offer the frame that is being shown; call once per loop iteration."""
+        now = time.perf_counter() if now is None else now
+        if self.t0 is None:
+            self.t0, self.size = now, (frame.shape[1], frame.shape[0])
+            self._open(self.size)
+            self.thread = threading.Thread(target=self._run, daemon=True)
+            self.thread.start()
+        if (frame.shape[1], frame.shape[0]) != self.size:
+            frame = cv2.resize(frame, self.size)
+        # +1: the first frame is due immediately (t = 0)
+        due = int((now - self.t0) * self.fps) + 1 - self.scheduled
+        if due <= 0:
+            return
+        self.last = frame.copy()
+        try:
+            self.q.put_nowait((self.last, due))
+            self.scheduled += due
+        except queue.Full:
+            self.dropped += due
+            self.scheduled += due  # those instants are lost; keep the clock honest
+
+    def close(self, now=None):
+        """Pad to the wall-clock end, flush, release. Returns (duration_s, written, dropped)."""
+        if self.t0 is None:
+            return 0.0, 0, 0
+        now = time.perf_counter() if now is None else now
+        due = int((now - self.t0) * self.fps) - self.scheduled
+        if due > 0 and self.last is not None:
+            self.q.put((self.last, due))
+            self.scheduled += due
+        self.q.put(None)
+        self.thread.join()
+        self.writer.release()
+        return self.written / self.fps, self.written, self.dropped
 
 
 def main():
@@ -168,12 +334,35 @@ def main():
                     help="CTranslate2 threads for STT (leave cores for MediaPipe and torch)")
     ap.add_argument("--mic", type=int, default=None,
                     help="sounddevice input device index (default: system default mic)")
+    ap.add_argument("--record", action="store_true",
+                    help="record the window (camera + drawing + guesses + timer + dashboard, exactly what "
+                         "cv2.imshow shows) to a real-time mp4 (see --record-path). Encoding runs in a "
+                         "background thread; the loop only pays a frame copy, timed as its own stage "
+                         "'record'. NOTE: that cost is inside 'busy' (busy = t_end - t_got), so busy is "
+                         "slightly higher than in a run without --record")
+    ap.add_argument("--record-path", type=Path, default=None,
+                    help="output video (default recordings/<start stamp>_<model>_<backend>.mp4; falls back to MJPG .avi if mp4v fails)")
+    ap.add_argument("--record-fps", type=float, default=30, help="fixed output fps of the recording")
+    ap.add_argument("--two-screen", action="store_true",
+                    help="two players, two screens: a second 'Guesser' window (fullscreen on the second "
+                         "monitor if found) shows only the drawing, timer, scores and the guesser's voice "
+                         "transcript; the AI's top-3 is hidden on both screens until it locks. Rendering "
+                         "it is timed as stage 'render_guesser' (inside 'busy'). Tag _twoscreen")
+    ap.add_argument("--guesser-screen", type=int, default=None,
+                    help="monitor index for the Guesser window (0 = primary; default: first non-primary)")
+    ap.add_argument("--guesser-size", type=parse_size, default=None,
+                    help="force the Guesser frame size WxH (default: the window's real client size, "
+                         "followed when resized: the monitor size when fullscreen on a second monitor, "
+                         "else 960x540. A frame that differs from the window is scaled by Windows on "
+                         "paint, which makes cv2.waitKey ~7 ms slower)")
     args = ap.parse_args()
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")  # taken at program start; ends every result file name
     if args.voice and args.no_classifier:
         ap.error("--voice needs rounds, which need the classifier (drop --no-classifier)")
     if not args.no_classifier and not args.model.exists():
         ap.error(f"model {args.model} not found (train it with train_cnn.py, or use --no-classifier)")
+    if (args.guesser_screen is not None or args.guesser_size is not None) and not args.two_screen:
+        ap.error("--guesser-screen / --guesser-size need --two-screen")
     if args.rounds_out.resolve() == args.out.resolve():
         ap.error("--rounds-out must differ from --out: round drawings must not enter the frozen test set")
     fourcc = None if args.fourcc.lower() == "none" else args.fourcc
@@ -235,7 +424,53 @@ def main():
         debounce=debouncer.k, hysteresis=classifier.hysteresis, on=classifier.on, off=classifier.off,
         clear_hold_ms=CLEAR_HOLD_MS, smooth=not args.no_smooth, min_cutoff=args.min_cutoff,
         beta=args.beta, brush=0, thickness=4,
-    ), BRUSH_COLORS, label=args.label, voice=voice is not None)
+    ), BRUSH_COLORS, label=args.label, voice=voice is not None, ai_hidden=args.two_screen)
+    guesser_open, guesser_size, guesser_forced, t_guesser_rect = False, None, False, 0.0  # --two-screen
+    # Cached guesser renderer (same pixels as render_guesser_view, redraws only what changed) and the
+    # GuesserView.version last passed to imshow: an unchanged frame is not shown again.
+    guesser_view, guesser_shown = GuesserView(), None
+    if args.two_screen:
+        from airdraw.screens import list_monitors, pick_guesser_monitor, place_window
+        monitors = list_monitors()
+        print("monitors: " + (", ".join(
+            f"[{i}] {m['w']}x{m['h']} at ({m['x']},{m['y']}){' primary' if m['primary'] else ''}"
+            for i, m in enumerate(monitors)) or "none found"))
+        mon = pick_guesser_monitor(monitors, args.guesser_screen)
+        if args.guesser_screen is not None and mon is None:
+            print(f"two-screen: --guesser-screen {args.guesser_screen} does not exist")
+        # The frame is rendered at the window's real client size: if image size != client size, Windows
+        # scales on paint and cv2.waitKey(1) costs ~10 ms instead of ~3 ms. --guesser-size forces a size.
+        guesser_forced = args.guesser_size is not None
+        if guesser_forced:
+            guesser_size = args.guesser_size
+        elif mon is not None:
+            guesser_size = (mon["w"], mon["h"])  # refined from the real client rect below
+        else:
+            guesser_size = GUESSER_WINDOWED_SIZE
+        cv2.namedWindow(GUESSER_WINDOW, cv2.WINDOW_NORMAL)
+        if mon is not None:
+            place_window(GUESSER_WINDOW, mon, fullscreen=True)
+            for _ in range(3):  # let the window settle, then read what it really is
+                cv2.imshow(GUESSER_WINDOW, render_guesser_view(
+                    [], game.public_round_info(0.0) if game else None, None, size=guesser_size))
+                cv2.waitKey(30)
+                if not guesser_forced:
+                    guesser_size = window_client_size(GUESSER_WINDOW) or guesser_size
+            print(f"two-screen: Guesser fullscreen on monitor {monitors.index(mon)} "
+                  f"({mon['w']}x{mon['h']}), frame {guesser_size[0]}x{guesser_size[1]}"
+                  + (" (forced)" if guesser_forced else " (window client size)"))
+        else:
+            cv2.resizeWindow(GUESSER_WINDOW, *guesser_size)
+            cv2.moveWindow(GUESSER_WINDOW, 80, 80)
+            cv2.imshow(GUESSER_WINDOW, render_guesser_view(
+                [], game.public_round_info(0.0) if game else None, None, size=guesser_size))
+            cv2.waitKey(30)
+            if not guesser_forced:
+                guesser_size = window_client_size(GUESSER_WINDOW) or guesser_size
+            print("two-screen: only ONE monitor found -> the Guesser window is a normal resizable window "
+                  f"({guesser_size[0]}x{guesser_size[1]}) on this screen (drag it where the guesser can "
+                  "see it, the drawer should not)")
+        guesser_open = True
     s = dash.values  # live settings, edited by the dashboard
     pending = []  # points seen while pen-down was waiting for debounce
     tail = []  # points seen while pen-up was waiting for debounce (dropped unless drawing resumes)
@@ -247,6 +482,14 @@ def main():
     # Dropout bridging (--hold-frames): last real gesture and frames held since the last detection.
     last_raw, last_cursor, missed = Gesture.NONE, None, None
     saved, fps_loop = 0, 0.0
+    recorder = None
+    if args.record:
+        rec_path = args.record_path or Path("recordings") / (
+            f"{run_stamp}_" + (f"{args.model.stem}_{args.backend}" if cnn else "nocls")
+            + ("_twoscreen" if args.two_screen else "") + ".mp4")
+        recorder = Recorder(rec_path, fps=args.record_fps)
+        print(f"record: {rec_path} at {args.record_fps:g} fps (records "
+              + ("drawer | guesser side by side" if args.two_screen else "the dashboard window as shown") + ")")
     guesses = [] if cnn else None  # latest top-3 [(name, prob)]; None = classifier disabled
     cls_version = drawing.version  # Drawing.version at the last classification
     n_classified, rounds_saved = 0, 0
@@ -351,216 +594,246 @@ def main():
                         listening=voice.listening and voice.state == "ready", level=voice.level,
                         speaking=voice.in_speech)
 
-    with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
-                     min_track=args.min_track) as tracker:
-        while True:
-            t_frame = time.perf_counter()
+    try:
+        with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
+                         min_track=args.min_track) as tracker:
+            while True:
+                t_frame = time.perf_counter()
 
-            # sync: the read itself; threaded: waiting for a frame we haven't processed yet.
-            ok, frame, cinfo = cam.read()
-            t_got = time.perf_counter()  # frame in hand: everything after this is work, not waiting
-            if not ok:
-                print("Camera read failed (no new frame).")
-                break
-            timer.add("capture", cinfo["wait_ms"])
-            # How old the frame is when processing starts (threaded: it may have waited).
-            timer.add("frame_age", cinfo["age_ms"])
-            frame = cv2.flip(frame, 1)  # mirror: moving right draws right
-            h, w = frame.shape[:2]
-            # Time of the frame, not of processing: MediaPipe tracking, the One Euro dt
-            # and the saved stroke t values all describe when the hand was seen.
-            now_ms = (cinfo["t_arrival"] - t_start) * 1000.0
+                # sync: the read itself; threaded: waiting for a frame we haven't processed yet.
+                ok, frame, cinfo = cam.read()
+                t_got = time.perf_counter()  # frame in hand: everything after this is work, not waiting
+                if not ok:
+                    print("Camera read failed (no new frame).")
+                    break
+                timer.add("capture", cinfo["wait_ms"])
+                # How old the frame is when processing starts (threaded: it may have waited).
+                timer.add("frame_age", cinfo["age_ms"])
+                frame = cv2.flip(frame, 1)  # mirror: moving right draws right
+                h, w = frame.shape[:2]
+                # Time of the frame, not of processing: MediaPipe tracking, the One Euro dt
+                # and the saved stroke t values all describe when the hand was seen.
+                now_ms = (cinfo["t_arrival"] - t_start) * 1000.0
 
-            with timer.time("hand_tracking"):
-                hands = tracker.process(frame, now_ms)
+                with timer.time("hand_tracking"):
+                    hands = tracker.process(frame, now_ms)
 
-            with timer.time("logic"):
-                debouncer.k = s["debounce"]
-                classifier.hysteresis, classifier.on, classifier.off = s["hysteresis"], s["on"], s["off"]
-                for f in (pen_filter, cursor_filter):
-                    f.enabled = s["smooth"]
-                    f.set_params(min_cutoff=s["min_cutoff"], beta=s["beta"])
+                with timer.time("logic"):
+                    debouncer.k = s["debounce"]
+                    classifier.hysteresis, classifier.on, classifier.off = s["hysteresis"], s["on"], s["off"]
+                    for f in (pen_filter, cursor_filter):
+                        f.enabled = s["smooth"]
+                        f.set_params(min_cutoff=s["min_cutoff"], beta=s["beta"])
 
-                lm = hands[0] if hands else None
-                world = tracker.last_world[0] if tracker.last_world else None
-                if lm is not None:
-                    hand = "detected"
-                    raw = classifier(lm, world)
-                    last_raw, missed = raw, 0
-                elif missed is not None and missed < args.hold_frames:
-                    # Short dropout (often motion blur): keep the last gesture, so the
-                    # stroke pauses instead of breaking. The classifier keeps its
-                    # hysteresis state; no landmarks -> no tip -> no stroke points.
-                    hand = "held"
-                    raw = last_raw
-                    missed += 1
-                else:
-                    hand = "none"
-                    raw = classifier(None)
-                    missed = None
-                state = debouncer.update(raw)
-                tip = (float(lm[INDEX_TIP, 0]), float(lm[INDEX_TIP, 1])) if lm is not None else None
+                    lm = hands[0] if hands else None
+                    world = tracker.last_world[0] if tracker.last_world else None
+                    if lm is not None:
+                        hand = "detected"
+                        raw = classifier(lm, world)
+                        last_raw, missed = raw, 0
+                    elif missed is not None and missed < args.hold_frames:
+                        # Short dropout (often motion blur): keep the last gesture, so the
+                        # stroke pauses instead of breaking. The classifier keeps its
+                        # hysteresis state; no landmarks -> no tip -> no stroke points.
+                        hand = "held"
+                        raw = last_raw
+                        missed += 1
+                    else:
+                        hand = "none"
+                        raw = classifier(None)
+                        missed = None
+                    state = debouncer.update(raw)
+                    tip = (float(lm[INDEX_TIP, 0]), float(lm[INDEX_TIP, 1])) if lm is not None else None
 
-                # Pen logic. Debouncing delays both transitions by k-1 frames:
-                # - pen-down: backfill those frames so the start isn't cut off;
-                # - pen-up: hold them in `tail` and drop them, because the hand is
-                #   already changing pose (otherwise every stroke ends in a hook).
-                if raw == Gesture.DRAW and state != Gesture.DRAW and tip:
-                    pending.append((*tip, now_ms))
-                elif raw != Gesture.DRAW:
-                    pending.clear()
+                    # Pen logic. Debouncing delays both transitions by k-1 frames:
+                    # - pen-down: backfill those frames so the start isn't cut off;
+                    # - pen-up: hold them in `tail` and drop them, because the hand is
+                    #   already changing pose (otherwise every stroke ends in a hook).
+                    if raw == Gesture.DRAW and state != Gesture.DRAW and tip:
+                        pending.append((*tip, now_ms))
+                    elif raw != Gesture.DRAW:
+                        pending.clear()
 
-                if state == Gesture.DRAW:
-                    if tip is not None:  # brief tracking dropouts: just skip the point
-                        if not drawing.is_drawing:
-                            drawing.pen_down((BRUSH_COLORS[s["brush"]], s["thickness"]))
-                            pen_filter.reset()
-                            tail.clear()
-                            for p in pending:
-                                add_point(*p)
-                            pending.clear()
-                        if raw == Gesture.DRAW:
-                            for p in tail:  # it was only a glitch: keep those points
-                                add_point(*p)
-                            tail.clear()
-                            add_point(*tip, now_ms)
-                        else:
-                            tail.append((*tip, now_ms))
-                elif drawing.is_drawing:
-                    tail.clear()
-                    drawing.pen_up()
+                    if state == Gesture.DRAW:
+                        if tip is not None:  # brief tracking dropouts: just skip the point
+                            if not drawing.is_drawing:
+                                drawing.pen_down((BRUSH_COLORS[s["brush"]], s["thickness"]))
+                                pen_filter.reset()
+                                tail.clear()
+                                for p in pending:
+                                    add_point(*p)
+                                pending.clear()
+                            if raw == Gesture.DRAW:
+                                for p in tail:  # it was only a glitch: keep those points
+                                    add_point(*p)
+                                tail.clear()
+                                add_point(*tip, now_ms)
+                            else:
+                                tail.append((*tip, now_ms))
+                    elif drawing.is_drawing:
+                        tail.clear()
+                        drawing.pen_up()
 
-                if tip is None and hand == "held":
-                    cursor = last_cursor  # freeze the dot during a bridged dropout
-                elif tip is None:
-                    cursor = None
-                    cursor_filter.reset()
-                else:
-                    cursor = cursor_filter(*tip, now_ms)
-                    if drawing.is_drawing and drawing.display_strokes()[-1][0]:
-                        xs, ys, _ = drawing.display_strokes()[-1]
-                        cursor = (xs[-1], ys[-1])  # keep the dot on the end of the line
+                    if tip is None and hand == "held":
+                        cursor = last_cursor  # freeze the dot during a bridged dropout
+                    elif tip is None:
+                        cursor = None
+                        cursor_filter.reset()
+                    else:
+                        cursor = cursor_filter(*tip, now_ms)
+                        if drawing.is_drawing and drawing.display_strokes()[-1][0]:
+                            xs, ys, _ = drawing.display_strokes()[-1]
+                            cursor = (xs[-1], ys[-1])  # keep the dot on the end of the line
 
-                # Clear: palm must be held, so a passing open hand doesn't wipe the drawing.
-                if state == Gesture.PALM:
-                    palm_since = palm_since or now_ms
-                    if not cleared_this_hold and now_ms - palm_since > s["clear_hold_ms"]:
-                        drawing.clear()
-                        cleared_this_hold = True
-                else:
-                    palm_since, cleared_this_hold = None, False
+                    # Clear: palm must be held, so a passing open hand doesn't wipe the drawing.
+                    if state == Gesture.PALM:
+                        palm_since = palm_since or now_ms
+                        if not cleared_this_hold and now_ms - palm_since > s["clear_hold_ms"]:
+                            drawing.clear()
+                            cleared_this_hold = True
+                    else:
+                        palm_since, cleared_this_hold = None, False
 
-                last_cursor = cursor
+                    last_cursor = cursor
 
-                if gt is not None:
-                    gesture_rows.append([f"{now_ms:.1f}", gt.value, raw.value, state.value, hand])
-                    lm_log["t_ms"].append(now_ms)
-                    lm_log["gt"].append(gt.value)
-                    lm_log["image"].append(lm if lm is not None else nan21)
-                    lm_log["world"].append(world if (lm is not None and world is not None) else nan21)
-                    lm_log["detected"].append(lm is not None)
-                    lm_log["score"].append(tracker.last_scores[0] if (lm is not None and tracker.last_scores)
-                                           else np.nan)
-                    lm_log["raw"].append(raw.value)
-                    lm_log["hand"].append(hand)
+                    if gt is not None:
+                        gesture_rows.append([f"{now_ms:.1f}", gt.value, raw.value, state.value, hand])
+                        lm_log["t_ms"].append(now_ms)
+                        lm_log["gt"].append(gt.value)
+                        lm_log["image"].append(lm if lm is not None else nan21)
+                        lm_log["world"].append(world if (lm is not None and world is not None) else nan21)
+                        lm_log["detected"].append(lm is not None)
+                        lm_log["score"].append(tracker.last_scores[0] if (lm is not None and tracker.last_scores)
+                                               else np.nan)
+                        lm_log["raw"].append(raw.value)
+                        lm_log["hand"].append(hand)
 
-            # Live guesses: outside the "logic" timer so preprocess / cnn are their own stages, and
-            # only when the drawing changed since the last classification (Drawing.version).
-            if cnn is not None:
-                if drawing.version != cls_version:
-                    cls_version = drawing.version
-                    n_pts = drawing.n_points()
-                    guesses = cnn.classify(drawing.all_strokes()) if n_pts else []
-                    n_classified += 1 if n_pts else 0
-                    if game.state == PLAYING:
-                        game.update(now_ms, guesses, n_pts)
-                game.tick(now_ms)
-                flush_rounds(w, h)
-            if voice is not None:
-                handle_voice(now_ms)
-                flush_rounds(w, h)  # a correct spoken guess just ended the round
-            if message is not None and now_ms > message_until:
-                message = None
-
-            with timer.time("render"):
-                render_strokes(frame, drawing.display_strokes())
-                if cursor:
-                    cv2.circle(frame, (int(cursor[0]), int(cursor[1])), 8, STATE_COLORS[state], -1)
-                palm_frac = None
-                if palm_since and not cleared_this_hold:
-                    palm_frac = min(1.0, (now_ms - palm_since) / s["clear_hold_ms"])
-                canvas = dash.render(frame, dict(
-                    state=state, raw=raw, ext=classifier.last_ext, palm_frac=palm_frac, gt=gt,
-                    saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
-                    cam_fps=cam_fps, latency={st: timer.recent(st) for st in timer.samples},
-                    guesses=guesses, round=game.info(now_ms) if game else None, message=message,
-                    voice=voice_ui,
-                ))
-                cv2.imshow(WINDOW, canvas)
-                key = cv2.waitKey(1) & 0xFF
-
-            t_end = time.perf_counter()
-            timer.add("frame_total", (t_end - t_frame) * 1000.0)
-            # busy = time from "frame in hand" (just after cam.read() returns) to the end of the
-            # iteration, i.e. frame_total minus the camera wait, measured directly with two
-            # timestamps (exact; includes untimed bookkeeping and cv2.waitKey).
-            timer.add("busy", (t_end - t_got) * 1000.0)
-            # With threaded capture, 1/frame_ms is not the FPS (capture overlaps
-            # processing), so count frames over wall-clock time instead.
-            t_ends.append(t_end)
-            if len(t_ends) > 1:
-                fps_loop = (len(t_ends) - 1) / (t_ends[-1] - t_ends[0])
-            if t_end - t_cam_fps > 0.5:  # median over up to 10k intervals: not every frame
-                cam_fps, t_cam_fps = cam.stats()["camera_fps"], t_end
-            n_frames += 1
-            if n_frames == WARMUP_FRAMES:
-                cam.reset_stats()
-                t_warm, n_warm = time.perf_counter(), n_frames
-
-            actions = dash.pop_actions()
-            if not dash.handle_key(key) and key in KEY_ACTIONS:
-                actions.append(KEY_ACTIONS[key])
-            if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:  # closed with the X button
-                actions.append("quit")
-            if "quit" in actions:
-                break
-            for action in actions:
-                if action == "clear":
-                    drawing.clear()
-                elif action == "undo":
-                    drawing.undo()
-                elif action == "thinner":
-                    dash.nudge("thickness", -1)
-                elif action == "thicker":
-                    dash.nudge("thickness", +1)
-                elif action == "colour":
-                    s["brush"] = (s["brush"] + 1) % len(BRUSH_COLORS)
-                elif action == "save":
-                    save(w, h, now_ms)
-                elif action.startswith("round:") and game is None:
-                    show_message("rounds need the classifier (started with --no-classifier)", now_ms)
-                elif action == "round:new":
-                    game.start(now_ms, rng)  # a round still playing ends as "skipped" (not saved)
+                # Live guesses: outside the "logic" timer so preprocess / cnn are their own stages, and
+                # only when the drawing changed since the last classification (Drawing.version).
+                if cnn is not None:
+                    if drawing.version != cls_version:
+                        cls_version = drawing.version
+                        n_pts = drawing.n_points()
+                        guesses = cnn.classify(drawing.all_strokes()) if n_pts else []
+                        n_classified += 1 if n_pts else 0
+                        if game.state == PLAYING:
+                            game.update(now_ms, guesses, n_pts)
+                    game.tick(now_ms)
                     flush_rounds(w, h)
-                    round_utts, last_round = [], None
-                    if voice_ui is not None:
-                        voice_ui.update(last_text=None, last_match=None, last_correct=False)
-                    # Cleared at the START of a round, not at the end, so the result banner still
-                    # shows the finished drawing.
-                    drawing.clear()
-                    pending.clear()
-                    tail.clear()
-                    print(f"New round: draw '{game.target}'")
-                elif action == "round:friend":
-                    game.friend_guessed(now_ms)
-                elif action == "round:skip":
-                    game.skip(now_ms)
-                elif action == "gt:off":
-                    gt = None
-                elif action.startswith("gt:"):
-                    gt = Gesture(action[3:])
-            if game is not None:
-                flush_rounds(w, h)  # save before the next frame can change the drawing
+                if voice is not None:
+                    handle_voice(now_ms)
+                    flush_rounds(w, h)  # a correct spoken guess just ended the round
+                if message is not None and now_ms > message_until:
+                    message = None
+
+                with timer.time("render"):
+                    render_strokes(frame, drawing.display_strokes())
+                    if cursor:
+                        cv2.circle(frame, (int(cursor[0]), int(cursor[1])), 8, STATE_COLORS[state], -1)
+                    palm_frac = None
+                    if palm_since and not cleared_this_hold:
+                        palm_frac = min(1.0, (now_ms - palm_since) / s["clear_hold_ms"])
+                    canvas = dash.render(frame, dict(
+                        state=state, raw=raw, ext=classifier.last_ext, palm_frac=palm_frac, gt=gt,
+                        saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
+                        cam_fps=cam_fps, latency={st: timer.recent(st) for st in timer.samples},
+                        guesses=guesses, round=game.info(now_ms) if game else None, message=message,
+                        voice=voice_ui,
+                    ))
+                    cv2.imshow(WINDOW, canvas)
+                    gframe = None
+                    if args.two_screen:  # nested in "render" (render = both windows + waitKey)
+                        with timer.time("render_guesser"):
+                            if (guesser_open and not guesser_forced
+                                    and time.perf_counter() - t_guesser_rect > GUESSER_RECT_EVERY_S):
+                                t_guesser_rect = time.perf_counter()  # follow user resizes of the window
+                                guesser_size = window_client_size(GUESSER_WINDOW) or guesser_size
+                            # Guesser-safe inputs ONLY: strokes, public_round_info (no target / AI
+                            # guesses while playing), whitelisted voice fields. Never game.info(),
+                            # game.target, guesses or cnn probabilities.
+                            # gframe is GuesserView's reused buffer: valid until the next render call.
+                            gframe = guesser_view.render(
+                                drawing.display_strokes(), game.public_round_info(now_ms) if game else None,
+                                guesser_voice(voice_ui, game), size=guesser_size, frame_size=(w, h))
+                            if guesser_open and guesser_view.version != guesser_shown:
+                                cv2.imshow(GUESSER_WINDOW, gframe)
+                                guesser_shown = guesser_view.version
+                    key = cv2.waitKey(1) & 0xFF  # once per loop: services both windows
+
+                if recorder is not None:  # own stage; inside "busy" by definition (t_end - t_got)
+                    with timer.time("record"):
+                        recorder.add(canvas if gframe is None else side_by_side(canvas, gframe))
+
+                t_end = time.perf_counter()
+                timer.add("frame_total", (t_end - t_frame) * 1000.0)
+                # busy = time from "frame in hand" (just after cam.read() returns) to the end of the
+                # iteration, i.e. frame_total minus the camera wait, measured directly with two
+                # timestamps (exact; includes untimed bookkeeping and cv2.waitKey).
+                timer.add("busy", (t_end - t_got) * 1000.0)
+                # With threaded capture, 1/frame_ms is not the FPS (capture overlaps
+                # processing), so count frames over wall-clock time instead.
+                t_ends.append(t_end)
+                if len(t_ends) > 1:
+                    fps_loop = (len(t_ends) - 1) / (t_ends[-1] - t_ends[0])
+                if t_end - t_cam_fps > 0.5:  # median over up to 10k intervals: not every frame
+                    cam_fps, t_cam_fps = cam.stats()["camera_fps"], t_end
+                n_frames += 1
+                if n_frames == WARMUP_FRAMES:
+                    cam.reset_stats()
+                    t_warm, n_warm = time.perf_counter(), n_frames
+
+                actions = dash.pop_actions()
+                if not dash.handle_key(key) and key in KEY_ACTIONS:
+                    actions.append(KEY_ACTIONS[key])
+                if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:  # closed with the X button
+                    actions.append("quit")
+                if guesser_open and cv2.getWindowProperty(GUESSER_WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                    guesser_open = False  # closed alone: stop showing it (imshow would re-create it)
+                    print("two-screen: Guesser window closed; the game goes on (still rendered for --record)")
+                if "quit" in actions:
+                    break
+                for action in actions:
+                    if action == "clear":
+                        drawing.clear()
+                    elif action == "undo":
+                        drawing.undo()
+                    elif action == "thinner":
+                        dash.nudge("thickness", -1)
+                    elif action == "thicker":
+                        dash.nudge("thickness", +1)
+                    elif action == "colour":
+                        s["brush"] = (s["brush"] + 1) % len(BRUSH_COLORS)
+                    elif action == "save":
+                        save(w, h, now_ms)
+                    elif action.startswith("round:") and game is None:
+                        show_message("rounds need the classifier (started with --no-classifier)", now_ms)
+                    elif action == "round:new":
+                        game.start(now_ms, rng)  # a round still playing ends as "skipped" (not saved)
+                        flush_rounds(w, h)
+                        round_utts, last_round = [], None
+                        if voice_ui is not None:
+                            voice_ui.update(last_text=None, last_match=None, last_correct=False)
+                        # Cleared at the START of a round, not at the end, so the result banner still
+                        # shows the finished drawing.
+                        drawing.clear()
+                        pending.clear()
+                        tail.clear()
+                        print(f"New round: draw '{game.target}'")
+                    elif action == "round:friend":
+                        game.friend_guessed(now_ms)
+                    elif action == "round:skip":
+                        game.skip(now_ms)
+                    elif action == "gt:off":
+                        gt = None
+                    elif action.startswith("gt:"):
+                        gt = Gesture(action[3:])
+                if game is not None:
+                    flush_rounds(w, h)  # save before the next frame can change the drawing
+    finally:
+        if recorder is not None:
+            dur, nw, nd = recorder.close()
+            print(f"record: {recorder.path} | {dur:.1f} s | {nw} frames written, {nd} dropped"
+                  + (f" | write error: {recorder.error}" if recorder.error else ""))
 
     t_stop = time.perf_counter()
     if voice is not None:
@@ -584,7 +857,8 @@ def main():
                + f"_{args.model.stem}_{args.backend}" + ("_refprep" if args.reference_preprocess else ""))
               if cnn else "_nocls")
            + (f"_voice_{args.whisper_size}" + (f"_stt{args.stt_threads}" if args.stt_threads != 2 else "")
-              if voice is not None else "")).lower() + f"_{run_stamp}"
+              if voice is not None else "")
+           + ("_twoscreen" if args.two_screen else "")).lower() + f"_{run_stamp}"
     # Never overwrite: if any file of this run's tag exists, suffix _2, _3, ... (same tag everywhere).
     _pats = ["day1_latency_{}.csv", "day1_capture_{}.json", "day3_rounds_{}.csv", "day5_rounds_{}.csv",
              "day1_gestures_{}.csv", "day1_landmarks_{}.npz"]
@@ -607,8 +881,7 @@ def main():
             wr = csv.writer(f)
             wr.writerow(ROUND_CSV_COLS)
             for r in game.rounds:
-                wr.writerow(["" if r[c] is None else (f"{r[c]:.4f}" if isinstance(r[c], float) else r[c])
-                             for c in ROUND_CSV_COLS])
+                wr.writerow([_csv_cell(r, c) for c in ROUND_CSV_COLS])
         outc = [r["outcome"] for r in game.rounds]
         locks = [r["t_lock_ms"] for r in game.rounds if r["t_lock_ms"] is not None]
         med_lock = f"{np.median(locks) / 1000:.1f} s" if locks else "n/a"

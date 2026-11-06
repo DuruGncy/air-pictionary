@@ -185,8 +185,10 @@ class TextField(Widget):
 
 class Dashboard:
     def __init__(self, window: str, values: dict, brush_colors, label: str | None = None,
-                 voice: bool = False):
+                 voice: bool = False, ai_hidden: bool = False):
         self.window = window
+        # Two-screen mode: hide the AI's top-3 while a round is PLAYING (until it locks / RESULT).
+        self.ai_hidden = ai_hidden
         self.voice = voice  # reserve room for the FRIEND (voice) block in the left panel
         self.values = dict(values)
         self.label = label or ""
@@ -498,6 +500,9 @@ class Dashboard:
         if not guesses:
             text(img, "draw something...", (x, y + 22), color=MUTED)
             return
+        if self.ai_hidden and rnd.get("state") == "playing" and not rnd.get("ai_locked"):
+            text(img, "AI hidden", (x, y + 22), 0.5, MUTED)
+            return
         target = (rnd.get("target") or "").lower() if rnd.get("state") == "playing" else ""
         for i, (name, p) in enumerate(guesses[:3]):
             is_t = bool(target) and name.lower() == target
@@ -602,3 +607,433 @@ class Dashboard:
             text(img, s, (r[0] + cw - 8 - text_w(s, 0.5), y0 + 21), 0.5, color)
         text(img, "latency (ms): rolling median of the last 60 frames", (PAD, y0 + 50), 0.4, MUTED)
         text(img, KEYS_HELP, (self.W - PAD - text_w(KEYS_HELP, 0.4), y0 + 50), 0.4, MUTED)
+
+
+# ---- guesser view (second screen, two-screen mode) ---------------------------------------------
+
+G_BG, G_INK, G_MUTED, G_LINE = (246, 244, 240), (40, 36, 34), (130, 124, 118), (210, 206, 200)
+G_BAR_BG = (226, 222, 216)
+G_GOOD, G_WARN, G_BAD, G_ACCENT = (70, 160, 60), (30, 140, 235), (60, 60, 210), (200, 130, 40)
+G_BANNER = {"ai": ("AI got it!", G_BAD), "friend": ("You got it!", G_GOOD),
+            "time_up": ("Time's up!", G_WARN), "skipped": ("Skipped", (120, 112, 105))}
+
+
+def time_ms_now() -> float:
+    import time
+    return time.monotonic() * 1000.0
+
+
+def _fit_text(img, s, org, scale, color, thick, max_w):
+    while scale > 0.5 and text_w(s, scale, thick) > max_w:
+        scale -= 0.1
+    text(img, s, org, scale, color, thick)
+
+
+# Layout of the guesser view: header rows [0, G_TOP_H], footer rows [H - bot_h, H).
+G_TOP_H = 110
+G_BAND_PAD = 4  # GuesserView: rows this far from the two divider lines belong to header / footer
+_BG_CACHE: dict = {}
+
+
+def _g_bg(W, H) -> np.ndarray:
+    """Read-only (H, W, 3) image filled with G_BG (``img[:] = colour`` costs ~10 ms at 1280x720)."""
+    bg = _BG_CACHE.get((W, H))
+    if bg is None:
+        bg = np.empty((H, W, 3), np.uint8)
+        bg[0, 0] = G_BG
+        bg[0, :] = bg[0, 0]  # broadcast of a uint8 row/plane: fast memcpy-like fills
+        bg[:] = bg[0]
+        bg.flags.writeable = False
+        _BG_CACHE[(W, H)] = bg
+    return bg
+
+
+def _g_bot_h(state) -> int:
+    return 190 if state == "result" else 130
+
+
+def _header_spec(public_info, W) -> tuple:
+    """Everything the header draws, as a hashable tuple (the cache key). Never reads the target."""
+    info = public_info or {}
+    state = info.get("state")
+    if public_info is None or state not in ("playing", "result"):
+        return ("wait", "Waiting for the next round..." if public_info is not None else "Waiting for a game...")
+    if "time_left" in info:
+        tl = float(info.get("time_left") or 0.0)
+        dur = float(info.get("duration") or 20.0)
+    else:
+        tl = float(info.get("remaining_ms") or 0.0) / 1000.0
+        dur = float(info.get("duration_ms") or 20000.0) / 1000.0
+    tl, dur = max(0.0, tl), max(1e-6, dur)
+    col = G_BAD if tl < 5 else G_WARN if tl < 10 else G_GOOD
+    bw = W - 600
+    fill = max(1, int(bw * min(1.0, tl / dur)))
+    score = f"AI {int(info.get('score_ai') or 0)} : {int(info.get('score_friend') or 0)} You"
+    return ("clock", f"{tl:.0f}", col, fill, score)
+
+
+def _draw_header(img, spec, W):
+    if spec[0] == "wait":
+        text(img, spec[1], (30, 70), 1.6, G_MUTED, 3)
+    else:
+        _, tl_s, col, fill, score = spec
+        text(img, tl_s, (30, 82), 2.8, col, 6)
+        bx, bw = 30 + text_w("00", 2.8, 6) + 30, W - 600
+        cv2.rectangle(img, (bx, 35), (bx + bw, 75), G_BAR_BG, -1)
+        cv2.rectangle(img, (bx, 35), (bx + fill, 75), col, -1)
+        cv2.rectangle(img, (bx, 35), (bx + bw, 75), G_LINE, 2)
+        text(img, score, (W - 30 - text_w(score, 1.4, 3), 72), 1.4, G_INK, 3)
+    cv2.line(img, (0, G_TOP_H), (W, G_TOP_H), G_LINE, 2)
+
+
+def _timeline_steps(history) -> tuple:
+    steps = []  # collapse consecutive repeats of the same label (keep the first time)
+    for h in history or []:
+        lab = h.get("label")
+        if lab is None or (steps and steps[-1][0] == lab):
+            continue
+        steps.append((lab, float(h.get("t_ms") or 0.0) / 1000.0))
+    return tuple(steps)
+
+
+def _draw_timeline(img, steps, locked, x0, y0, w):
+    """Label-change strip: boxes 'house 1.2s' joined by arrows; the last one marked (locked)."""
+    if not steps:
+        text(img, "AI had no guess", (x0, y0 + 30), 0.9, G_MUTED, 2)
+        return
+    sc, th, bh, gap = 0.8, 2, 44, 34
+    x, y = x0, y0
+    for i, (lab, t) in enumerate(steps):
+        last = i == len(steps) - 1
+        s = f"{lab} {t:.1f}s" + (" (locked)" if last and locked else "")
+        bw = text_w(s, sc, th) + 24
+        if x + bw > x0 + w and x > x0:
+            x, y = x0, y + bh + 14
+        fill = G_BAD if (last and locked) else G_BAR_BG
+        cv2.rectangle(img, (x, y), (x + bw, y + bh), fill, -1)
+        cv2.rectangle(img, (x, y), (x + bw, y + bh), G_LINE, 1)
+        text(img, s, (x + 12, y + bh - 14), sc, (255, 255, 255) if (last and locked) else G_INK, th)
+        x += bw
+        if not last:
+            text(img, ">", (x + 8, y + bh - 12), 1.0, G_MUTED, 2)
+            x += gap
+
+
+def _ai_timeline(img, history, locked, x0, y0, w):
+    _draw_timeline(img, _timeline_steps(history), locked, x0, y0, w)
+
+
+def _footer_spec(public_info, voice_ui, now_ms=None) -> tuple:
+    """Everything the footer draws, as a hashable tuple (the cache key).
+
+    The target is read ONLY in RESULT, so while PLAYING the key (and the image) cannot depend on it.
+    The "AI is watching..." dots enter the key as their phase (0..2, steps every 400 ms)."""
+    info = public_info or {}
+    state = info.get("state")
+    voice = voice_ui or {}
+    if state == "playing":
+        now_ms = time_ms_now() if now_ms is None else now_ms
+        main = ("playing", 1 + int(now_ms / 400) % 3)
+    elif state == "result":
+        head, hcol = G_BANNER.get(info.get("result"), ("Round over", G_MUTED))
+        word = info.get("target")  # RESULT only: the one place the word is revealed
+        banner = f"{head}  It was: {str(word).upper()}" if word else head
+        main = ("result", banner, hcol, _timeline_steps(info.get("ai_history")), bool(info.get("ai_locked")))
+    else:
+        main = ("other",)
+    vline = None
+    if state != "result":
+        last = voice.get("last_text")
+        if last:
+            vline = ("said", str(last), voice.get("last_match"), bool(voice.get("last_correct")))
+        elif voice:
+            vline = ("hint",)
+    return main, vline
+
+
+def _draw_footer(img, spec, by, W):
+    """Footer with its divider line at row ``by`` of ``img``."""
+    main, vline = spec
+    cv2.line(img, (0, by), (W, by), G_LINE, 2)
+    if main[0] == "playing":
+        text(img, "AI is watching" + "." * main[1], (30, by + 45), 1.2, G_ACCENT, 3)
+    elif main[0] == "result":
+        _, banner, hcol, steps, locked = main
+        cv2.rectangle(img, (0, by + 1), (W, by + 60), hcol, -1)
+        _fit_text(img, banner, (30, by + 45), 1.5, (255, 255, 255), 3, W - 60)
+        _draw_timeline(img, steps, locked, 30, by + 72, W - 60)
+    else:
+        text(img, "Get ready to guess", (30, by + 45), 1.2, G_MUTED, 3)
+    vy = by + 100
+    if vline is not None and vline[0] == "said":
+        _, last, cat, correct = vline
+        if cat is None:
+            tail, tcol = "no match", G_MUTED
+        elif correct:
+            tail, tcol = f"{cat}: CORRECT", G_GOOD
+        else:
+            tail, tcol = f"{cat}: not it", G_WARN
+        line = f'You said: "{last}"'
+        while len(line) > 8 and text_w(line, 1.0, 2) > W - 100 - text_w(tail, 1.0, 2):
+            line = line[:-5] + '..."'
+        text(img, line, (30, vy), 1.0, G_INK, 2)
+        text(img, tail, (W - 30 - text_w(tail, 1.0, 2), vy), 1.0, tcol, 2)
+    elif vline is not None:
+        text(img, "say your guess out loud", (30, vy), 1.0, G_MUTED, 2)
+
+
+def _canvas_geometry(W, H, bot_h, strokes, frame_size):
+    """(sc, ox, oy, fw, fh): camera frame -> guesser canvas, scaled to fit, aspect preserved."""
+    ax, ay, aw, ah = 20, G_TOP_H + 10, W - 40, H - G_TOP_H - bot_h - 20
+    if frame_size is None:
+        xs_all = [x for xs, _, _ in strokes for x in xs]
+        ys_all = [y for _, ys, _ in strokes for y in ys]
+        frame_size = (max(xs_all + [640]) + 1, max(ys_all + [480]) + 1)
+    fw, fh = float(frame_size[0]), float(frame_size[1])
+    sc = min(aw / fw, ah / fh)
+    return sc, ax + (aw - fw * sc) / 2, ay + (ah - fh * sc) / 2, fw, fh
+
+
+def _draw_canvas(img, geo):
+    sc, ox, oy, fw, fh = geo
+    cv2.rectangle(img, (int(ox), int(oy)), (int(ox + fw * sc), int(oy + fh * sc)), (255, 255, 255), -1)
+    cv2.rectangle(img, (int(ox), int(oy)), (int(ox + fw * sc), int(oy + fh * sc)), G_LINE, 2)
+
+
+def _scale_stroke(stroke, geo):
+    xs, ys, (c, t) = stroke
+    sc, ox, oy = geo[:3]
+    return [x * sc + ox for x in xs], [y * sc + oy for y in ys], (c, max(2, int(round(t * sc))))
+
+
+def render_guesser_view(strokes, public_info, voice_ui=None, size=(1280, 720), frame_size=None) -> np.ndarray:
+    """Second-screen view for the guesser (BGR uint8, size=(W, H)), rendered from scratch.
+
+    Shows only public information: the drawing, timer, scores, the guesser's own voice transcript and,
+    after the round, the word and the AI's label timeline. The target word is read ONLY in RESULT.
+    Strokes are in camera-frame coordinates of the already mirrored frame, so no extra flip is needed.
+    This is the uncached reference; the live app uses ``GuesserView`` (same pixels, ~10x cheaper).
+    """
+    from airdraw.drawing import render_strokes  # local import: keep ui.py import-light
+
+    W, H = int(size[0]), int(size[1])
+    img = _g_bg(W, H).copy()
+    state = (public_info or {}).get("state")
+    bot_h = _g_bot_h(state)
+    _draw_header(img, _header_spec(public_info, W), W)
+    strokes = strokes or []
+    geo = _canvas_geometry(W, H, bot_h, strokes, frame_size)
+    _draw_canvas(img, geo)
+    render_strokes(img, [_scale_stroke(s, geo) for s in strokes if len(s[0])])
+    _draw_footer(img, _footer_spec(public_info, voice_ui), H - bot_h, W)
+    return img
+
+
+class GuesserView:
+    """Cached ``render_guesser_view``: the same pixels for the same inputs, at a fraction of the cost.
+
+    The frame is three row bands: header [0, bt), canvas [bt, bb), footer [bb, H).
+    - Header / footer are redrawn only when their key changes: a tuple of everything they show (timer
+      text, bar fill, scores, state, dots phase, voice line; the target only in RESULT) plus the
+      strokes that reach into them (a finger above the camera frame draws over the header).
+    - The canvas keeps a base layer (background + frame + all strokes but the last). The last, growing
+      stroke is updated incrementally: only a box around its changed tail is restored from the base
+      and redrawn. Display strokes are append-only (``Drawing``), so a stroke is recognised by
+      identity + point count + style; anything else (undo, clear, new objects) rebuilds the base.
+    Partial redraws draw into a work copy a few pixels larger than the region written back, and only
+    the segments that can touch it (in their original order), so clipping never shows.
+
+    ``render`` returns an internal buffer that the next call overwrites: copy it to keep it.
+    ``version`` increases whenever the returned image changed (skip ``imshow`` when it did not).
+    """
+
+    _SLACK = 8  # work-box margin beyond the written-back region
+
+    def __init__(self):
+        self.version = 0
+        self._layout = None
+        self._out = None
+        self._reset_layers()
+
+    def _reset_layers(self):
+        self._hkey = self._fkey = None
+        self._base = None   # full-size image; rows [bt, bb) = bg + canvas + frozen strokes
+        # Strokes as (obj, n_points, style, pts, draw_style): style is the stroke's own (for identity
+        # checks), draw_style the brush scaled to the guesser canvas, pts the int32 polyline.
+        self._frozen = []   # drawn into _base, in order
+        self._cur = None    # drawn on top of _base in _out
+        self._mid_ok = False  # _out[bt:bb] == _base[bt:bb] + _cur
+
+    def render(self, strokes, public_info, voice_ui=None, size=(1280, 720), frame_size=None) -> np.ndarray:
+        W, H = int(size[0]), int(size[1])
+        strokes = strokes or []
+        state = (public_info or {}).get("state")
+        bot_h = _g_bot_h(state)
+        geo = _canvas_geometry(W, H, bot_h, strokes, frame_size)
+        bt, bb = G_TOP_H + G_BAND_PAD, H - bot_h - G_BAND_PAD
+        if bb - bt < 2 * self._SLACK:  # degenerate tiny frame: no independent bands, render from scratch
+            self._layout = self._out = None
+            self.version += 1
+            return render_guesser_view(strokes, public_info, voice_ui, size, frame_size)
+        layout = (W, H, bot_h, geo)
+        if layout != self._layout:
+            self._layout, self._out = layout, _g_bg(W, H).copy()
+            self._reset_layers()
+        out, bg, S = self._out, _g_bg(W, H), self._SLACK
+
+        changed = self._update_middle([s for s in strokes if len(s[0])], geo, bg, bt, bb)
+        drawn = self._frozen + ([self._cur] if self._cur else [])
+        hk = (_header_spec(public_info, W), self._touching(drawn, -1, bt + S))
+        if hk != self._hkey:
+            work = bg[:bt + S].copy()
+            _draw_header(work, hk[0], W)
+            for *_, p, ds in hk[1]:  # strokes are drawn after the header
+                self._draw_runs(work, ds, p, (0, 0, W, bt + S), 0)
+            out[:bt] = work[:bt]
+            self._hkey, changed = hk, True
+        fk = (_footer_spec(public_info, voice_ui), self._touching(drawn, bb - S, H + 1))
+        if fk != self._fkey:
+            work = bg[bb - S:].copy()
+            for *_, p, ds in fk[1]:  # ... and before the footer
+                self._draw_runs(work, ds, p, (0, bb - S, W, H), bb - S)
+            _draw_footer(work, fk[0], H - bot_h - (bb - S), W)
+            out[bb:] = work[S:]
+            self._fkey, changed = fk, True
+        if changed:
+            self.version += 1
+        return out
+
+    @staticmethod
+    def _touching(drawn, y_lo, y_hi) -> tuple:
+        """Strokes whose pixels can reach rows (y_lo, y_hi), as _Touch entries in drawing order.
+        The key compares (obj, n): append-only strokes, and holding obj keeps its id from being reused."""
+        out = []
+        for o, n, st, p, ds in drawn:
+            m = ds[1] + 4
+            ys = p[:, 0, 1]
+            if int(ys.min()) - m < y_hi and int(ys.max()) + m > y_lo:
+                out.append(_Touch(o, n, st, p, ds))
+        return tuple(out)
+
+    @staticmethod
+    def _pts(stroke, geo):
+        from airdraw.drawing import catmull_rom
+        xs, ys, (c, t) = _scale_stroke(stroke, geo)
+        if len(xs) == 1:  # same as render_strokes: a dot (int() truncation, like render_strokes)
+            return (c, t), np.array([[[int(xs[0]), int(ys[0])]]], np.int32)
+        pts = catmull_rom(np.stack([xs, ys], axis=1).astype(np.float32))
+        return (c, t), np.round(pts).astype(np.int32).reshape(-1, 1, 2)
+
+    @staticmethod
+    def _draw(img, style, pts):
+        c, t = style
+        if len(pts) == 1:
+            cv2.circle(img, (int(pts[0, 0, 0]), int(pts[0, 0, 1])), max(1, t // 2), c, -1, cv2.LINE_AA)
+        else:
+            cv2.polylines(img, [pts], False, c, t, cv2.LINE_AA)
+
+    @staticmethod
+    def _draw_runs(img, style, pts, box, y_off, x_off=0):
+        """Draw onto ``img`` (whose pixel (0, 0) is (x_off, y_off)) only the segments of a stroke that
+        can touch ``box`` = (X0, Y0, X1, Y1). The cost of thick antialiased lines is per segment even
+        when clipped, so this is what makes partial redraws cheap. Each run of consecutive segments is
+        one polyline, in the original order; a run's extra start cap sits on a vertex of a skipped
+        segment, i.e. more than half a brush outside ``box``, so it never shows inside it."""
+        X0, Y0, X1, Y1 = box
+        m = style[1] + 4  # > half the brush + antialiasing
+        off = np.array([x_off, y_off], np.int32)
+        v = pts[:, 0]
+        if len(v) == 1:
+            if X0 - m <= v[0, 0] < X1 + m and Y0 - m <= v[0, 1] < Y1 + m:
+                GuesserView._draw(img, style, pts - off)
+            return
+        lo, hi = np.minimum(v[:-1], v[1:]) - m, np.maximum(v[:-1], v[1:]) + m
+        idx = np.flatnonzero((hi[:, 0] >= X0) & (lo[:, 0] < X1) & (hi[:, 1] >= Y0) & (lo[:, 1] < Y1))
+        if idx.size:
+            cut = np.flatnonzero(np.diff(idx) > 1)
+            starts, ends = np.r_[idx[0], idx[cut + 1]], np.r_[idx[cut], idx[-1]]
+            cv2.polylines(img, [pts[s:e + 2] - off for s, e in zip(starts, ends)], False,
+                          style[0], style[1], cv2.LINE_AA)
+
+    def _redraw_box(self, style, pts, x0, y0, x1, y1):
+        """_out[y0:y1, x0:x1] = _base there + the stroke (drawn in a slightly larger work box)."""
+        H, W = self._out.shape[:2]
+        S = self._SLACK
+        X0, Y0, X1, Y1 = max(0, x0 - S), max(0, y0 - S), min(W, x1 + S), min(H, y1 + S)
+        work = self._base[Y0:Y1, X0:X1].copy()
+        self._draw_runs(work, style, pts, (X0, Y0, X1, Y1), Y0, X0)
+        self._out[y0:y1, x0:x1] = work[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0]
+
+    def _update_middle(self, items, geo, bg, bt, bb) -> bool:
+        """Bring _out[bt:bb] up to date; True if it changed."""
+        out = self._out
+        W = out.shape[1]
+        frozen, last = items[:-1], (items[-1] if items else None)
+        k = len(self._frozen)
+        prefix = (self._base is not None and len(frozen) >= k
+                  and all(f is o and len(f[0]) == n and f[2] == st
+                          for f, (o, n, st, *_) in zip(frozen, self._frozen)))
+        changed = False
+        if not prefix:  # undo / clear / different objects: rebuild the base layer
+            self._base = bg.copy()
+            _draw_canvas(self._base, geo)
+            self._frozen, k, self._mid_ok, changed = [], 0, False, True
+        new = frozen[k:]
+        if new:
+            changed = True
+            cur = self._cur
+            if (self._mid_ok and cur is not None and new[0] is cur[0] and len(new[0][0]) == cur[1]
+                    and new[0][2] == cur[2]):
+                # The stroke just finished is exactly what _out shows on top of the base: adopt it.
+                self._base[bt:bb] = out[bt:bb]  # rows outside the band are never written back
+                self._frozen.append(cur)
+                self._cur, new = None, new[1:]
+            for s in new:
+                style, pts = self._pts(s, geo)
+                self._draw(self._base, style, pts)
+                self._frozen.append((s, len(s[0]), s[2], pts, style))
+                self._mid_ok = False
+        if not self._mid_ok:
+            out[bt:bb] = self._base[bt:bb]
+            self._cur, self._mid_ok, changed = None, True, True
+        cur = self._cur
+        if last is None:
+            if cur is not None:
+                out[bt:bb] = self._base[bt:bb]
+                self._cur, changed = None, True
+            return changed
+        n = len(last[0])
+        if cur is not None and last is cur[0] and last[2] == cur[2] and n == cur[1]:
+            return changed  # nothing new
+        style, pts = self._pts(last, geo)
+        if cur is not None and last is cur[0] and last[2] == cur[2] and cur[1] >= 3 and n > cur[1]:
+            # Catmull-Rom: adding points only changes the curve from the start of the old last
+            # segment (vertex 4 * (n_old - 2)) on: redraw a box around the old and new tails.
+            j0 = 4 * (cur[1] - 2)
+            tail = np.concatenate([cur[3][j0:, 0], pts[j0:, 0]])
+            m = style[1] + 4
+            x0, y0 = tail.min(axis=0) - m
+            x1, y1 = tail.max(axis=0) + m + 1
+            x0, y0, x1, y1 = max(0, int(x0)), max(bt, int(y0)), min(W, int(x1)), min(bb, int(y1))
+            if x1 > x0 and y1 > y0:
+                self._redraw_box(style, pts, x0, y0, x1, y1)
+        else:
+            self._redraw_box(style, pts, 0, bt, W, bb)
+        self._cur = (last, n, last[2], pts, style)
+        return True
+
+
+class _Touch(tuple):
+    """(obj, n, style, pts, draw_style); equal = same obj (identity), n and style (cheap cache keys)."""
+
+    def __new__(cls, o, n, st, p, ds):
+        return super().__new__(cls, (o, n, st, p, ds))
+
+    def __eq__(self, other):
+        return (isinstance(other, _Touch) and self[0] is other[0] and self[1] == other[1]
+                and self[2] == other[2])
+
+    def __ne__(self, other):
+        return not self.__eq__(other)
+
+    __hash__ = None

@@ -11,3 +11,6 @@ sounddevice>=0.5     # microphone input
 # export uses torch's legacy TorchScript exporter (dynamo=False), so onnxscript is NOT needed).
 onnx>=1.23           # export_onnx.py (export + onnxruntime.quantization)
 onnxruntime>=1.31    # ONNX backends in airdraw/classifier.py (was only a faster-whisper transitive dep)
+# Day 7 charts and README GIF (installed: matplotlib 3.11.2, Pillow 13.0.0)
+matplotlib>=3.11     # scripts/make_charts.py, eval_early.py plots, calibration reliability diagram
+Pillow>=13.0         # scripts/make_gif.py

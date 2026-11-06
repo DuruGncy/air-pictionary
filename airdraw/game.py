@@ -9,6 +9,10 @@ qualify resets the streak. One lucky frame is not enough; this is the simple, pr
 version of the Day 5/6 confidence work.
 
 All times are in ms on the caller's clock (the app passes frame time).
+
+Two-screen mode: the drawer's screen uses `info()` (knows the word); the guesser's window must use
+`public_round_info()`, which never carries the target or the AI's live guesses while PLAYING.
+`ai_history` (the AI's top-1 over time, compressed to label changes) is revealed only in RESULT.
 """
 from __future__ import annotations
 
@@ -23,6 +27,11 @@ def _pick_index(rng, n: int) -> int:
     if hasattr(rng, "integers"):  # numpy Generator
         return int(rng.integers(n))
     return rng.randrange(n)
+
+
+def format_ai_history(history) -> str:
+    """Compact one-line form of `ai_history` for CSV: "house@1.2s>cat@3.4s" ("" if empty/None)."""
+    return ">".join(f"{e['label']}@{e['t_ms'] / 1000:.1f}s" for e in (history or []))
 
 
 class Game:
@@ -57,6 +66,11 @@ class Game:
         self.n_points = 0  # from the latest update()
         self.last_guesses: list = []
         self.history: list = []  # (t_ms since round start, top-k)
+        # AI top-1 over time, one entry per label CHANGE: {"t_ms", "label", "p", "p_max"}.
+        # t_ms/p = when the label became top-1 and its prob then; p_max = highest top-1 prob while
+        # that label stayed top-1. Empty classifications (nothing drawn) are not recorded, so a
+        # label that comes back after a clear is not a new entry.
+        self.ai_history: list[dict] = []
 
     # ------------------------------------------------------------------ control
     def start(self, now_ms: float, rng=None):
@@ -84,6 +98,13 @@ class Game:
         self.last_guesses = [(n, float(p)) for n, p in (guesses or [])]
         self.history.append((round(t, 1), self.last_guesses))
         top1 = self.last_guesses[0] if self.last_guesses else None
+        if top1 is not None:
+            last = self.ai_history[-1] if self.ai_history else None
+            if last is None or last["label"] != top1[0]:
+                p = round(top1[1], 3)
+                self.ai_history.append({"t_ms": round(t, 1), "label": top1[0], "p": p, "p_max": p})
+            elif top1[1] > last["p_max"]:
+                last["p_max"] = round(top1[1], 3)
         is_top1 = top1 is not None and top1[0] == self.target
         if is_top1 and self.t_first_correct_ms is None:
             self.t_first_correct_ms = t
@@ -134,6 +155,7 @@ class Game:
             top1_final=top1[0], p_top1_final=top1[1],
             n_classifications=len(self.history), guess_history=list(self.history),
             threshold=self.threshold, lock_frames=self.lock_frames,
+            ai_history=[dict(e) for e in self.ai_history],
         )
         self.rounds.append(rec)
         self._finished.append(rec)
@@ -170,3 +192,40 @@ class Game:
             "score_friend": self.score_friend,
             "ai_locked": self.ai_locked and self.state == RESULT,
         }
+
+    def public_round_info(self, now_ms: float) -> dict:
+        """Round info that is safe for the GUESSER's screen (two-screen mode).
+
+        Always present (all states):
+          state         "idle" | "playing" | "result"
+          time_left     seconds left (frozen at the end time in RESULT, full duration in IDLE)
+          duration      round length in seconds
+          timer_frac    time_left / duration in [0, 1] (1.0 in IDLE)
+          result        outcome in RESULT ("ai" | "friend" | "time_up" | "skipped"), else None
+          score_ai, score_friend   ints
+          ai_locked     True only in RESULT when the AI won
+        Only in RESULT (the keys are ABSENT otherwise, not None):
+          target        the word
+          ai_label      the AI's locked label if result == "ai", else None
+          ai_history    copy of `ai_history` (list of {"t_ms", "label", "p", "p_max"})
+
+        While PLAYING there is no target key, no value equal to the target, and nothing from the
+        AI's live guesses (no labels, no probabilities). IDLE reveals nothing either.
+        """
+        base = self.info(now_ms)
+        dur = base["duration"]
+        out = {
+            "state": base["state"],
+            "time_left": base["time_left"],
+            "duration": dur,
+            "timer_frac": min(1.0, max(0.0, base["time_left"] / dur)) if dur > 0 else 0.0,
+            "result": base["result"],
+            "score_ai": base["score_ai"],
+            "score_friend": base["score_friend"],
+            "ai_locked": base["ai_locked"],
+        }
+        if self.state == RESULT:
+            out["target"] = self.target
+            out["ai_label"] = self.target if self.result == "ai" else None
+            out["ai_history"] = [dict(e) for e in self.ai_history]
+        return out

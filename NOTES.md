@@ -453,7 +453,7 @@ Match acc = the matcher's category equals the expected word; raw acc = normalise
 |---|---|---|
 | Rounds | 16 | 13 |
 | AI wins | 13 | 2 (eyeglasses, ladder) |
-| Friend wins | 3 | 11 (all via voice) |
+| Friend wins | 1 (+2 time up) | 11 (all via voice) |
 | Median time to friend's correct word | n/a | 6.8 s (range 2.1-14.1 s) |
 | In-game STT per utterance, median of per-round medians | n/a | 606 ms (range 566-682 ms) |
 | Utterances / wrong guesses / late utterances | n/a | 30 / 2 / 0 |
@@ -552,6 +552,123 @@ Speedup vs config 1 (median): 1.00x, 1.15x, 1.49x, 1.84x, 1.85x. Headline: **4.0
 - int8 kept as an option for size only (3.6x smaller, not faster); dynamic int8 not used.
 - Not done (output-changing, so they would need a new accuracy check): incremental caching of finished strokes, classifying less often, a smaller raster canvas, RDP without the 1 px resample. MediaPipe is the next bottleneck (GPU delegate, lite model, lower input resolution).
 
+## Day 7: calibration, charts, demo recording
+
+Raw: `results/day7_calibration.{md,csv}`, `results/day7_calibration_summary.csv`; reliability plot `docs/img/reliability.png`.
+
+### Calibration of `cnn_28_aug` (torch backend; ONNX agrees to 1e-5)
+Top-1 confidence, 10 equal-width bins; air ECE also with 5 bins (n = 90 is small). Overconf = mean conf - accuracy (positive = overconfident).
+
+| set | n | top-1 | ECE (10 bins) | ECE (5 bins) | MCE | mean conf | overconf | NLL | Brier |
+|---|---|---|---|---|---|---|---|---|---|
+| qd_test | 30000 | 93.0% | 0.002 | 0.002 | 0.174 | 0.929 | -0.001 | 0.207 | 0.100 |
+| air_test | 90 | 95.6% | 0.042 | 0.029 | 0.449 | 0.927 | -0.029 | 0.183 | 0.079 |
+
+Game-rule view (single classification, full drawing): accuracy of the guesses the AI would be allowed to make (p_top1 >= t), coverage = share of drawings with p_top1 >= t, confidently wrong = wrong guesses above t. Wilson 95% CI.
+
+| set | t | coverage | selective acc [95% CI] | confidently wrong |
+|---|---|---|---|---|
+| qd_test | 0.5 | 97.6% | 94.3% [94.0%, 94.6%] | 1668 |
+| qd_test | 0.7 | 90.5% | 97.1% [96.9%, 97.3%] | 793 |
+| qd_test | 0.9 | 79.7% | 99.1% [99.0%, 99.2%] | 213 |
+| air_test | 0.5 | 95.6% | 97.7% [91.9%, 99.4%] | 2 |
+| air_test | 0.7 | 90.0% | 100.0% [95.5%, 100.0%] | 0 |
+| air_test | 0.9 | 80.0% | 100.0% [94.9%, 100.0%] | 0 |
+
+Reliability bins are in `results/day7_calibration.md`. Temperature scaling skipped (QD-test ECE 0.002 <= 0.03).
+
+### Confidently wrong mid-drawing (from `results/day5_early_per_drawing.csv`, not recomputed)
+Prefixes at 5% steps; confidently wrong = top-1 wrong with p >= 0.5 at some prefix; f = first such prefix.
+
+| axis | drawings | ever confidently wrong | median first f | at f <= 10% | at f >= 50% | most common wrong names |
+|---|---|---|---|---|---|---|
+| points | 90 | 80 | 10.0% | 52 | 1 | moon 24, lightning 21, moustache 17 |
+| time | 90 | 78 | 10.0% | 53 | 1 | moon 21, moustache 20, lightning 19 |
+
+### Interpretation
+- **On the full drawing the model is well calibrated.** QD ECE 0.002 (n = 30000), so no temperature scaling. Air ECE 0.029 (5 bins) / 0.042 (10 bins) with a slightly negative overconfidence (-0.029: under-confident); with 1-10 drawings in each mid bin the per-bin CIs are wide, so this is "no evidence of miscalibration", not proof.
+- **The lock threshold 0.5 is reasonable at the end of a drawing:** on air it covers 95.6% of drawings at 97.7% accuracy (2 confidently wrong); 0.7 and 0.9 give 0 confidently wrong but cover 90% / 80%. On QD, selective accuracy rises 94.3% -> 97.1% -> 99.1% for 0.5 / 0.7 / 0.9.
+- **Mid-drawing is where confidence misleads:** 80 of 90 air drawings are confidently wrong at some prefix, median first at 10% drawn (52 of them at <= 10%), mostly a single stroke read as moon, lightning or moustache. A single threshold check is not a safe stopping rule while drawing; the 3-consecutive-classifications rule in `airdraw/game.py` exists for this. How often the 3-frame rule itself locks on a wrong answer was not measured (the replay uses a single-step rule on a 5% grid).
+- **Caveat:** air n = 90, one drawer; calibration was measured on the same test set used for the gap, nothing was fitted on it.
+
+### Footnote: Table L (Day 6) vs the chart values
+Table L quotes the in-app quit summary (busy p95 44.8 / 30.8 ms, hand_tracking p95 27.0, preprocess p95 6.3). `scripts/make_charts.py` recomputes the same statistics from the result CSVs (busy p95 45.0 / 30.9, hand_tracking p95 27.1, preprocess p95 6.4); medians agree (30.1 -> 28.0). The 0.1-0.2 ms differences are small; the cause (for example a different percentile method or sample window) was not investigated. README and `docs/img/latency.png` use the CSV-derived values.
+
+### New tools
+- `scripts/calibration.py`: reliability, ECE / MCE / NLL / Brier, game-rule view, mid-drawing summary -> `results/day7_calibration*`, `docs/img/reliability.png`.
+- `scripts/make_charts.py`: all README charts from `results/*.csv` (`air_vs_screen`, `early_guess`, `latency`, `onnx`) -> `docs/img/`. No argparse: running it (even with `--help`) rewrites the PNGs.
+- `day1_draw.py --record [--record-path P] [--record-fps N]`: records the dashboard window exactly as shown to `recordings/<stamp>_<model>_<backend>.mp4` (gitignored). Encoding runs in a background thread; the loop pays a frame copy, timed as its own stage `record`, which sits inside `busy`, so do not benchmark latency with `--record`. `tests/test_record.py` covers the recorder.
+- `scripts/make_gif.py`: cuts a README GIF from a recording with Pillow (`--start --end --width --fps --colors --palette`).
+
+### Reproduce
+- `scripts/calibration.py` (needs `data/quickdraw/cache_28.npz`, `data/air`, `models/cnn_28_aug.pt`, `results/day5_early_per_drawing.csv`)
+- `scripts/make_charts.py` (reads `results/` only)
+- Demo: `day1_draw.py --voice --record`, then `scripts/make_gif.py recordings/<run>.mp4 --start S --end E --width 640 --fps 10 --out docs/img/demo.gif`
+
+### Decisions
+- README headline: for air drawings the representation mattered more than the architecture; the gap is not measurable at n = 90; calibration is good at the end of a drawing but not mid-drawing.
+- Not done: calibrated early-guess policy (for example a time-dependent threshold), paired live-vs-offline latency, second drawer.
+
+## Two-screen two-player mode
+
+Extra after Day 7 (optional extra 4, "two players"). Status: implemented and unit-tested; the fullscreen-on-a-real-second-monitor path and live rounds are NOT verified yet (this laptop has one monitor). All latency numbers below are preliminary: offline bench plus short smoke runs with no hand in view and a dark camera at ~10 fps.
+
+### Why
+- One laptop, two screens: the drawer looks at the laptop (camera, word, timer); the guesser looks at a second screen (Windows "Extend") that shows only the drawing, timer, scores and the voice transcript, and guesses out loud with the existing local STT.
+- The AI runs on the laptop as before (same loop, ~2.2 ms per classify) but is hidden from BOTH players until it locks (p >= 0.5 for 3 consecutive classifications). Its top-3 is a near-perfect hint for the guesser (95.6% top-1 on air), and the drawer would adapt the drawing to it, which is the bias already documented for `data/air_rounds`. Day 5's "friend won 11/13" was measured when the friend could see the AI's top-3, so it is not a fair race.
+- On the result screen both players see the AI's guess timeline (label changes over time).
+
+### Design
+- `day1_draw.py --two-screen [--guesser-screen N] [--guesser-size WxH] --voice`; the guesser window is `GuesserView` in `airdraw/ui.py`, placed on a monitor by `airdraw/screens.py`.
+- `Game.public_round_info()` is the only round data the guesser window sees; `Game.ai_history` records the AI's label changes with timestamps; `format_ai_history` gives the compact string `house@1.2s>cat@3.4s`.
+- Round CSVs have a new `ai_history` column (compact string); the ndjson meta keeps the list.
+- `--record` in two-screen mode writes both views side by side (drawer at 720 high plus the guesser view letterboxed in 1280x720).
+- Rule: the drawer must stay silent. The matcher cannot tell whose voice it hears, so a spoken word from the drawer counts as a guess. This is a limitation, not solved.
+
+### Leak safety
+- The guesser window is built only from `Game.public_round_info()` (no target and no AI labels while PLAYING) and a whitelisted voice dict.
+- Tests assert this: `tests/test_two_screen.py`, `tests/test_two_screen_app.py`, `tests/test_guesser_view.py`.
+- Dashboard `ai_hidden` hides the AI panel on the drawer's screen until the lock.
+
+### Table M: Latency of the guesser view (median / p95 ms)
+Each optimization is its own before/after row. Step 1-2 are the first version and its profile; the rest are the fixes. Offline = `render_guesser_view` alone at 1280x720; app = smoke run of the full loop (stages `render_guesser`, `render`, `busy`). Preliminary (see top of section).
+
+| step | change | what was measured | before | after |
+|---|---|---|---|---|
+| 1 | first version (fresh render every frame) | offline `render_guesser_view` | n/a | 11.2 / 13.1 |
+| 1 | first version | app `render` | 6.1 (single window) | 27.5 |
+| 1 | first version | app `busy` | ~29 | ~60 (halves FPS) |
+| 2 | profile (no change, diagnosis) | where the ~11 ms went | n/a | ~10 ms background fill (`img[:] = colour` numpy broadcast); strokes (antialiased thick polylines) 3.5-6 ms; putText ~0.08 ms each (negligible); imshow 0.35 ms |
+| 3 | Fix A: cached `GuesserView` (cached background, header/footer redrawn only when their content changes, finished strokes in a base layer, only the growing tail redrawn); pixel-identical to the fresh render (604-step equivalence test) | offline, air drawing of 359 points | 11.24 / 13.12 | 0.25 / 0.38 |
+| 3 | Fix A | offline, stroke leaving the canvas | n/a | 0.57 / 0.80 |
+| 3 | Fix A | app `render_guesser` | n/a | 0.9 / 1.4 |
+| 3 | Fix A | app `render` | 27.5 | 15.0 / 17.7 |
+| 3 | Fix A | app `busy` | ~60 | 38.0 / 42.0 |
+| 4 | Fix B: render at the window's real client size (`cv2.getWindowImageRect`, re-read every 0.5 s to follow resizes) | `cv2.waitKey` (1280x720 image in a 960x540 window) | 10.7 / 11.6 | 3.8 / 4.4 (image size == client size; one window only: ~1.8) |
+| 4 | Fix B | app `render_guesser` | 0.9 / 1.4 | 0.7 / 0.9 |
+| 4 | Fix B | app `render` | 15.0 / 17.7 | 7.9 / 9.1 |
+| 4 | Fix B | app `busy` | 38.0 / 42.0 | 30.7 / 34.9 |
+
+Reference: single-window app, `render` 5.8 / 6.6 and `busy` 28.5 / 31.8. So two-screen mode costs about 2 ms of `busy`.
+
+### Lesson
+- Measure the whole loop. After Fix A the guesser render was 0.9 ms yet `render` was still 15 ms and `busy` 38 ms. The remaining cost was inside `cv2.waitKey`: Windows rescales the image on paint when the image size differs from the window client size. It was not in our code, so a profile of our own functions could not show it.
+- The biggest single cost was not drawing at all but filling the background (~10 ms); the antialiased strokes were second.
+
+### Table N: Fair race (TODO)
+Plan: about 10 voice rounds with `--two-screen --voice`, the guesser seeing only the public view (AI hidden until lock). Compare with Day 5 (friend 11/13, when the friend could see the AI's top-3).
+
+| run | rounds | friend wins | AI wins | time up | median time to win, friend (s) | median time to win, AI (s) |
+|---|---|---|---|---|---|---|
+| Day 5 voice (AI top-3 visible) | 13 | 11 | TODO | TODO | TODO | TODO |
+| Two-screen voice (AI hidden) | TODO (~10) | TODO | TODO | TODO | TODO | TODO |
+
+Caveats to state with the result: one drawer, one guesser, a small number of rounds (no significance), and the drawer must stay silent.
+
+### Reproduce
+- `day1_draw.py --two-screen --voice [--guesser-screen N] [--guesser-size WxH]` (Windows Display settings -> Extend first).
+- `tests/test_guesser_view.py`, `tests/test_two_screen.py`, `tests/test_two_screen_app.py`.
+
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
 2. **Gesture errors are mostly tracking dropouts.** The partial log showed hover at 28%; the full run shows draw 78% / hover 65%, but ~2/3 of the errors are frames where MediaPipe lost the hand (likely motion blur from long exposure). Resolved enough for now: in better conditions (run 2) pen-down recall is 95.4% with <1% false pen-down; see Day 1c. Lesson: evaluate the task metric (pen up/down), not 5-class accuracy, and calibrate thresholds from recorded data (the 3D-angle guess of 160 deg made palm 0%).
@@ -573,3 +690,4 @@ Speedup vs config 1 (median): 1.00x, 1.15x, 1.49x, 1.84x, 1.85x. Headline: **4.0
 18. **Day 6: quantization brings nothing for a tiny CNN.** Static int8 is 3.6x smaller but not faster (0.40 vs 0.37 ms): Q/DQ overhead about equals the int8 savings on a 127k-parameter model.
 19. **Day 6: FPS is camera-capped and lighting-dependent (15.6 fps on Day 3, 10.4 fps now),** so FPS cannot show our gains; busy ms per frame is the honest metric.
 20. **Day 6: live runs are not paired** (different drawings per run, 272-522 classifications), so the offline replay on identical prefixes is the controlled comparison and the live runs only confirm it.
+21. **Two-screen mode: the cost was not where the profile said.** The first guesser view doubled `busy` (~29 -> ~60 ms). The profile blamed a 10 ms numpy background fill and the strokes (cached view: 11.24 -> 0.25 ms), but after that `busy` was still 38 ms because Windows rescales the image on paint when the image size differs from the window client size, and that cost hid inside `cv2.waitKey` (10.7 vs 3.8 ms). Rendering at the window's real client size fixed it (`busy` 30.7). Lesson: measure the whole loop. These numbers are preliminary (no hand in view, dark camera at ~10 fps); the real second monitor was not tested.

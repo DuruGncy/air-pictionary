@@ -5,3 +5,5 @@ data/quickdraw/
 *.pyc
 data/stt_bench/
 results/*_cache_*.npz
+recordings/
+data/
