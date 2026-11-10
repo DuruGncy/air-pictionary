@@ -1,4 +1,4 @@
-"""Test for day1_draw.Recorder (real-time recording): synthetic frames at an irregular rate.
+"""Test for airdraw.ui.recorder.Recorder (real-time recording): synthetic frames at an irregular rate.
 
 Run: .venv\\Scripts\\python.exe tests\\test_record.py (or pytest).
 3 s of wall-clock time at 8-20 fps must give a video of ~3 s (+-0.2 s) with no drops.
@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from day1_draw import Recorder  # noqa: E402
+from airdraw.ui.recorder import Recorder  # noqa: E402
 
 
 def test_record_realtime(out_dir=None):

@@ -1,4 +1,4 @@
-"""Plain-assert tests for airdraw/augment.py. Run: .venv\\Scripts\\python.exe tests\\test_augment.py"""
+"""Plain-assert tests for airdraw/ml/augment.py. Run: .venv\\Scripts\\python.exe tests\\test_augment.py"""
 import pickle
 import sys
 from pathlib import Path
@@ -6,9 +6,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from airdraw.augment import (AugmentConfig, AugmentedBatches, StrokeStore, augment, augment_raster,  # noqa: E402
-                             augment_raw)
-from airdraw.strokes import normalize, rasterize, simplify_like_quickdraw  # noqa: E402
+from airdraw.ml.augment import (AugmentConfig, AugmentedBatches, StrokeStore, augment, augment_raster,  # noqa: E402
+                                augment_raw)
+from airdraw.ml.strokes import normalize, rasterize, simplify_like_quickdraw  # noqa: E402
 
 
 def _qd_like(seed=0):

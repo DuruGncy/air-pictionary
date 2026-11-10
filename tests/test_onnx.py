@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from airdraw.strokes import load_ndjson  # noqa: E402
+from airdraw.ml.strokes import load_ndjson  # noqa: E402
 
 MODEL = ROOT / "models" / "cnn_28_aug.pt"
 AIR = sorted((ROOT / "data" / "air").glob("*.ndjson"))
@@ -27,13 +27,13 @@ def _skip(reason):
 
 
 def _missing(backend="onnx"):
-    from airdraw.classifier import onnx_path
+    from airdraw.ml.classifier import onnx_path
 
     if not MODEL.exists():
         return f"{MODEL} missing"
     p = onnx_path(MODEL, backend)
     if not p.exists():
-        return f"{p} missing (run export_onnx.py)"
+        return f"{p} missing (run scripts/train/export_onnx.py)"
     return None
 
 
@@ -48,7 +48,7 @@ def _drawings(n=6):
 
 def _inputs():
     """A few random images (binary-ish and uniform) plus real preprocessed air drawings, (N, 1, 28, 28)."""
-    from airdraw.classifier import preprocess
+    from airdraw.ml.classifier import preprocess
 
     rng = np.random.default_rng(0)
     xs = [rng.random((4, 1, 28, 28), dtype=np.float32),
@@ -60,7 +60,7 @@ def _inputs():
 
 def _torch_logits(x):
     import torch
-    from airdraw.models import load_model
+    from airdraw.ml.models import load_model
 
     model, _, _ = load_model(MODEL)
     with torch.inference_mode():
@@ -68,7 +68,7 @@ def _torch_logits(x):
 
 
 def _ort_logits(backend, x):
-    from airdraw.classifier import make_ort_session, onnx_path
+    from airdraw.ml.classifier import make_ort_session, onnx_path
 
     sess = make_ort_session(onnx_path(MODEL, backend), threads=1)
     name = sess.get_inputs()[0].name
@@ -90,7 +90,7 @@ def test_live_classifier_onnx_same_top3():
         return _skip(why)
     if not AIR:
         return _skip("no data/air/*.ndjson")
-    from airdraw.classifier import LiveClassifier
+    from airdraw.ml.classifier import LiveClassifier
     from airdraw.metrics import StageTimer
 
     timer = StageTimer()
@@ -109,7 +109,7 @@ def test_live_classifier_onnx_same_top3():
 
 
 def test_int8_top1_mostly_matches():
-    from airdraw.classifier import LiveClassifier
+    from airdraw.ml.classifier import LiveClassifier
 
     if not AIR:
         return _skip("no data/air/*.ndjson")
@@ -128,7 +128,7 @@ def test_int8_top1_mostly_matches():
 def test_errors():
     if not MODEL.exists():
         return _skip(f"{MODEL} missing")
-    from airdraw.classifier import LiveClassifier
+    from airdraw.ml.classifier import LiveClassifier
 
     try:
         LiveClassifier(MODEL, backend="tensorrt")

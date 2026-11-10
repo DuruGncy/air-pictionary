@@ -14,3 +14,6 @@ onnxruntime>=1.31    # ONNX backends in airdraw/classifier.py (was only a faster
 # Day 7 charts and README GIF (installed: matplotlib 3.11.2, Pillow 13.0.0)
 matplotlib>=3.11     # scripts/make_charts.py, eval_early.py plots, calibration reliability diagram
 Pillow>=13.0         # scripts/make_gif.py
+soundcard>=0.4     # optional: play.py --voice-source loopback (WASAPI loopback; pure-Python wheel, cp313 OK)
+# Remote play over a video call (checked: mss 10.2.0 is pure Python (ctypes), py3-none-any, installed on 3.13 Windows)
+mss>=10.2            # airdraw/tracking/screen_source.py (screen-region capture)

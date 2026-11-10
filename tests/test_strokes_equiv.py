@@ -13,9 +13,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from airdraw.strokes import (_rdp_reference, load_ndjson, prepare, rasterize, rdp,  # noqa: E402
-                             simplify_like_quickdraw)
-from eval_early import k_for_fraction, n_points, prefix_strokes  # noqa: E402
+from airdraw.ml.strokes import (_rdp_reference, load_ndjson, prepare, rasterize, rdp,  # noqa: E402
+                                simplify_like_quickdraw)
+from airdraw.ml.prefix import k_for_fraction, n_points, prefix_strokes  # noqa: E402
 
 QD_PER_CLASS = 67  # x 30 classes ~ 2000 drawings
 COUNTS = {}

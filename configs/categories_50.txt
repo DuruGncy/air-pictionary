@@ -1,0 +1,58 @@
+# easy in 20 s
+sun
+house
+tree
+fish
+star
+moon
+cloud
+lightning
+umbrella
+smiley face
+eye
+key
+ladder
+envelope
+snowman
+ice cream
+# confusable pairs
+cat
+dog
+cup
+mug
+apple
+pear
+car
+van
+bird
+duck
+# AR stickers
+hat
+eyeglasses
+moustache
+crown
+# 50-set: easy shapes
+airplane
+banana
+snail
+butterfly
+flower
+scissors
+candle
+diamond
+compass
+# 50-set: body parts
+ear
+hand
+# 50-set: confusable pair
+spoon
+fork
+# 50-set: round things
+donut
+cookie
+pizza
+clock
+hamburger
+# 50-set: AR stickers
+bowtie
+beard

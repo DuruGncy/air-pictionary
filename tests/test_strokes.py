@@ -1,12 +1,12 @@
-"""Plain-assert tests for airdraw/strokes.py. Run: .venv\\Scripts\\python.exe tests\\test_strokes.py"""
+"""Plain-assert tests for airdraw/ml/strokes.py. Run: .venv\\Scripts\\python.exe tests\\test_strokes.py"""
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from airdraw.strokes import (normalize, prepare, rasterize, rdp, simplify_like_quickdraw,  # noqa: E402
-                             truncate)
+from airdraw.ml.strokes import (normalize, prepare, rasterize, rdp, simplify_like_quickdraw,  # noqa: E402
+                                truncate)
 
 rng = np.random.default_rng(0)
 

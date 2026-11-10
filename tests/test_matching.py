@@ -1,10 +1,10 @@
-"""Plain-assert tests for airdraw/matching.py. Run: .venv\\Scripts\\python.exe tests\\test_matching.py (or pytest)."""
+"""Plain-assert tests for airdraw/game/matching.py. Run: .venv\\Scripts\\python.exe tests\\test_matching.py (or pytest)."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from airdraw.categories import read_categories  # noqa: E402
-from airdraw.matching import GuessMatcher, normalize, singular_forms  # noqa: E402
+from airdraw.game.matching import GuessMatcher, normalize, singular_forms  # noqa: E402
 
 CATS = read_categories()
 M = GuessMatcher.from_config(CATS)
@@ -152,6 +152,60 @@ def test_synonym_conflict_rejected():
         raise AssertionError("a synonym equal to another category must be rejected")
     # synonyms of categories not in the game are ignored
     assert GuessMatcher(["cat"], {"dog": ["puppy"]}).match("puppy").category is None
+
+
+# ---------------------------------------------------------------- 50-word set
+CATS_50_PATH = Path(__file__).resolve().parents[1] / "configs" / "categories_50.txt"
+CATS_50 = read_categories(CATS_50_PATH)
+
+
+def _m50():
+    return GuessMatcher.from_config(CATS_50)
+
+
+def test_50_set_consistent():
+    assert len(CATS_50) == 50 and len(set(CATS_50)) == 50
+    assert CATS_50[:30] == read_categories()
+
+
+def test_50_set_self_and_plural_match():
+    m = _m50()
+    for c in CATS_50:
+        assert m.match(c).category == c, c
+        plural = c + "es" if c.endswith(("s", "x")) else c + "s"
+        assert m.match(plural).category == c, plural
+
+
+def test_50_set_synonyms_map_to_own_category():
+    import json
+    cfg = json.loads((Path(__file__).resolve().parents[1] / "configs" / "synonyms.json").read_text(encoding="utf-8"))
+    m = _m50()
+    for cat, syns in cfg["synonyms"].items():
+        if cat not in CATS_50:
+            continue
+        for s in syns:
+            assert m.match(s).category == cat, (cat, s)
+            assert m.match(f"is it a {s}").category == cat, (cat, s)
+
+
+def test_50_set_specific_guesses():
+    m = _m50()
+    assert m.match("a burger").category == "hamburger"
+    assert m.match("doughnut").category == "donut"
+    assert m.match("plane").category == "airplane"
+    assert m.match("spoon").category == "spoon"
+    assert m.match("fork").category == "fork"
+    assert m.match("a bow tie").category == "bowtie"
+
+
+def test_50_set_no_false_matches():
+    m = _m50()
+    for text in ["I hear you, and here we go", "is it a band", "and here I think it is a sand castle",
+                 "land of the year", "dear, near, hard", "it is a bear", "a nail", "see you soon",
+                 "a lower tower", "a planet", "a lock"]:
+        assert m.match(text).category is None, text
+    for w in ["and", "here", "hear", "year", "near", "dear", "band", "sand", "land", "hard"]:
+        assert m.match(w).category is None, w
 
 
 if __name__ == "__main__":

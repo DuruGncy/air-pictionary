@@ -5,6 +5,7 @@
     "Homophones of a category (son/sun, pair/pear, I/eye) are NOT mapped: 'a pair of glasses' would otherwise score pear, and 'I think' would score eye. The Whisper initial_prompt lists the category names, which already biases recognition toward the category spelling.",
     "Words that are themselves another category are never synonyms (crown is not a hat; glass alone is not mapped because it could be a drinking glass, i.e. a cup guess).",
     "Ambiguous everyday words are left out: 'cap' (too close to 'cup' when misheard, and only one kind of hat), 'face' (a face is not specifically a smiley), 'stairs' (a ladder guess that is wrong should stay wrong), 'pigeon'/'seagull' (specific birds: a duck is also a specific bird, so hyponyms are not mapped for the bird/duck pair).",
+    "The 50-word set adds more confusable groups: spoon/fork (no 'cutlery' or 'utensil'), and the round things donut, cookie, pizza, hamburger and clock, which are never mapped onto each other or onto sun, moon or smiley face. Homophones of the new words (flour, hear/here/hair) are not mapped either.",
     "fuzzy_block lists real English words that are within the fuzzy threshold of a category word (difflib ratio >= 0.85) and must never be fuzzy-matched."
   ],
   "synonyms": {
@@ -37,7 +38,27 @@
     "hat": ["beanie"],
     "eyeglasses": ["glasses", "eye glasses", "spectacles", "specs", "sunglasses"],
     "moustache": ["mustache"],
-    "crown": []
+    "crown": [],
+    "airplane": ["plane", "aeroplane", "jet", "airliner"],
+    "banana": [],
+    "snail": [],
+    "butterfly": [],
+    "flower": ["blossom"],
+    "scissors": ["scissor"],
+    "candle": [],
+    "diamond": ["gem", "jewel"],
+    "compass": [],
+    "ear": [],
+    "hand": [],
+    "spoon": [],
+    "fork": [],
+    "donut": ["doughnut"],
+    "cookie": ["biscuit"],
+    "pizza": [],
+    "clock": [],
+    "hamburger": ["burger", "cheeseburger"],
+    "bowtie": ["bow tie"],
+    "beard": []
   },
-  "fuzzy_block": ["crow", "loud", "hose", "classes", "grasses", "pearl", "stair", "stairs", "start", "stare", "could", "crowd"]
+  "fuzzy_block": ["crow", "loud", "hose", "classes", "grasses", "pearl", "stair", "stairs", "start", "stare", "could", "crowd", "bandana", "bandanas", "bead", "beads", "bear", "bears", "lock", "locks", "lower", "lowers", "nail", "nails", "piazza", "planet", "planets", "soon", "bowie", "sails", "plans"]
 }

@@ -1,12 +1,14 @@
 # Air Pictionary: human vs. AI, drawn in the air, running on a laptop CPU
 
-Draw in the air with your index finger in front of a webcam. A friend guesses out loud (local Whisper speech-to-text) while a small doodle classifier guesses from the strokes. The first correct guess wins the round. Everything runs locally on a laptop CPU, with no GPU and no cloud calls.
+Draw in the air with your index finger in front of a webcam. A friend guesses out loud (local Whisper speech-to-text) while a small doodle classifier guesses from the strokes. It is a team game, humans vs AI: one human draws, the other human and the AI race to guess, and the first correct guess wins the point. Rounds are untimed by default (`--round-seconds 20` brings back the 20 s timer). Everything runs locally on a laptop CPU, with no GPU and no cloud calls. It can also be played with a remote friend over a [WhatsApp video call](#play-over-a-whatsapp-call), or with two screens in the same room.
+
+> **Rules and measured rounds.** The default game is now untimed "Humans vs AI" (first correct guess wins the point; a stuck round ends with `x` skip and nobody scores). All live rounds reported below (the 16 key-press rounds and the 13 voice rounds) were played with the earlier 20 s timed mode; reproduce with `--round-seconds 20`.
 
 <!-- DEMO GIF: docs/img/demo.gif -->
 
 Demo video: TODO
 
-This is a one-week edge-AI project by Mathias Goris. The game is the vehicle; the engineering questions are the point: how much accuracy is lost when a model trained on mouse/touch doodles sees shaky air drawings, image model versus stroke-sequence model, how well calibrated the confidence is, and where the milliseconds go.
+This is a one-week edge-AI project by Duru Gencay. The game is the vehicle; the engineering questions are the point: how much accuracy is lost when a model trained on mouse/touch doodles sees shaky air drawings, image model versus stroke-sequence model, how well calibrated the confidence is, and where the milliseconds go.
 
 ## Results at a glance
 
@@ -28,7 +30,7 @@ All numbers are for the live default model `cnn_28_aug` (a 127k-parameter CNN tr
 
 Doodle recognition on Quick, Draw! is a solved-looking problem (about 93% top-1 on 30 classes here). The interesting part starts when the input is not a mouse drawing:
 
-- **Domain gap.** Air drawings come from a fingertip tracked at camera frame rate. Compared with Quick, Draw! they have about 1.5x the jitter, about 2x the points per stroke, fewer strokes (the pen is often never "lifted") and many more hooked stroke ends from pen-up/pen-down lag (35-49% of stroke ends turn more than 45 degrees, versus 8%). See `results/day4_air_stats.md`.
+- **Domain gap.** Air drawings come from a fingertip tracked at camera frame rate. Compared with Quick, Draw! they have about 1.5x the jitter, about 2x the points per stroke, fewer strokes (the pen is often never "lifted") and many more hooked stroke ends from pen-up/pen-down lag (35-49% of stroke ends turn more than 45 degrees, versus 8%). See `results/air_eval/air_stats.md`.
 - **Edge constraints.** Hand tracking, classification and speech recognition share one CPU, and the camera itself limits the frame rate.
 - **A real-time race.** The AI guesses while the drawing is still being made, so what matters is not only accuracy at the end but how early a guess is right, and whether the AI knows when not to guess.
 
@@ -49,7 +51,7 @@ microphone
   -> energy VAD (cuts an utterance at a pause)
   -> faster-whisper tiny.en (int8, CPU)
   -> word matcher (plurals, synonyms, n-grams, restricted fuzzy match)
-  -> race logic: friend wins on a matching category; 20 s round timer
+  -> race logic: first correct guess wins the point (a human match, or the AI lock); untimed by default, optional --round-seconds 20
 ```
 
 Key design decisions:
@@ -110,7 +112,7 @@ Live, with the full app running, per-frame busy time (frame received to end of l
 
 FPS is not a useful metric here: the webcam's auto-exposure caps it at 10-16 fps depending on room light (a fixed exposure gave 30 fps at a darker image), so busy ms per frame is the honest measure. The 28 ms busy time fits a 30 fps camera period of 33 ms.
 
-[^p95]: The live p95 values are derived from the result CSVs by `scripts/make_charts.py` (busy p95 45.0 -> 30.9 ms). `NOTES.md` Table L quotes the in-app quit summary (44.8 / 30.8 ms); the two computations differ by 0.1-0.2 ms at p95. Medians are 30.1 -> 28.0 ms in both.
+[^p95]: The live p95 values are derived from the result CSVs by `scripts/report/make_charts.py` (busy p95 45.0 -> 30.9 ms). `NOTES.md` Table L quotes the in-app quit summary (44.8 / 30.8 ms); the two computations differ by 0.1-0.2 ms at p95. Medians are 30.1 -> 28.0 ms in both.
 
 ![ONNX](docs/img/onnx.png)
 
@@ -118,7 +120,7 @@ ONNX Runtime fp32 runs the forward pass 4.6x faster than torch at one thread (1.
 
 ### Voice guessing
 
-The friend's speech goes through an energy VAD, faster-whisper (int8, CPU, a category list as the initial prompt) and a matcher that maps a transcript to a category. I recorded 38 utterances in my own voice and compared Whisper sizes with `scripts/bench_stt.py` (2 CPU threads, no camera running):
+The friend's speech goes through an energy VAD, faster-whisper (int8, CPU, a category list as the initial prompt) and a matcher that maps a transcript to a category. I recorded 38 utterances in my own voice and compared Whisper sizes with `scripts/bench/bench_stt.py` (2 CPU threads, no camera running):
 
 | Model | Match accuracy | Raw accuracy | STT median / p95 (ms) |
 |---|---|---|---|
@@ -171,45 +173,47 @@ python -m venv .venv
 # requirements.txt notes a CPU torch wheel: pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
-**`data/` and `models/` are not in the repo.** That means the Quick, Draw! subset, the trained checkpoints and ONNX exports, the Whisper models and, importantly, **my 90-drawing air test set (`data/air/`) and the STT recordings are not included**. You can rebuild the Quick, Draw! data and retrain all models, but the air-vs-screen numbers, early-guess curves, calibration on air and the STT benchmark need your own air drawings and recordings (record air drawings with `day1_draw.py --label <category>` and `s`, keeping them as a frozen test set). The Quick, Draw! results (about 93% top-1) should reproduce; the air numbers are specific to my drawings. The MediaPipe hand model downloads to `models/` on first run.
+**`data/` and `models/` are not in the repo.** That means the Quick, Draw! subset, the trained checkpoints and ONNX exports, the Whisper models and, importantly, **my 90-drawing air test set (`data/air/`) and the STT recordings are not included**. You can rebuild the Quick, Draw! data and retrain all models, but the air-vs-screen numbers, early-guess curves, calibration on air and the STT benchmark need your own air drawings and recordings (record air drawings with `play.py --label <category>` and `s`, keeping them as a frozen test set). The Quick, Draw! results (about 93% top-1) should reproduce; the air numbers are specific to my drawings. The MediaPipe hand model downloads to `models/` on first run.
 
 ```powershell
 # 1. Data: 30 categories from configs/categories.txt (about 100 MB), then rasters + stroke caches
-.venv\Scripts\python.exe scripts\download_quickdraw.py
-.venv\Scripts\python.exe build_dataset.py
-.venv\Scripts\python.exe build_dataset.py --stroke-cache --stroke-splits train val test   # val/test stroke caches, needed by train_rnn.py (train_cnn.py builds its own train cache)
+.venv\Scripts\python.exe scripts\data\download_quickdraw.py
+.venv\Scripts\python.exe scripts\data\build_dataset.py
+.venv\Scripts\python.exe scripts\data\build_dataset.py --stroke-cache --stroke-splits train val test   # val/test stroke caches, needed by scripts/train/train_rnn.py (train_cnn.py builds its own train cache)
 
 # 2. Models
-.venv\Scripts\python.exe train_cnn.py                    # baseline -> models/cnn_28.pt
-.venv\Scripts\python.exe train_cnn.py --augment          # air-style augmentation -> models/cnn_28_aug.pt (live default)
-.venv\Scripts\python.exe train_rnn.py [--augment]        # GRU comparison -> models/rnn_seq[_aug].pt
-.venv\Scripts\python.exe export_onnx.py                  # models/cnn_28_aug{.onnx,.int8.onnx,.int8dyn.onnx}
+.venv\Scripts\python.exe scripts\train\train_cnn.py                    # baseline -> models/cnn_28.pt
+.venv\Scripts\python.exe scripts\train\train_cnn.py --augment          # air-style augmentation -> models/cnn_28_aug.pt (live default)
+.venv\Scripts\python.exe scripts\train\train_rnn.py [--augment]        # GRU comparison -> models/rnn_seq[_aug].pt
+.venv\Scripts\python.exe scripts\train\export_onnx.py                  # models/cnn_28_aug{.onnx,.int8.onnx,.int8dyn.onnx}
 
 # 3. Evaluation (needs data/air)
-.venv\Scripts\python.exe eval_air.py --model models/cnn_28_aug.pt
-.venv\Scripts\python.exe eval_early.py
-.venv\Scripts\python.exe scripts\calibration.py
-.venv\Scripts\python.exe scripts\bench_latency.py [--quick]
-.venv\Scripts\python.exe scripts\bench_stt.py [--from-wavs]
-.venv\Scripts\python.exe scripts\make_charts.py          # rewrites docs/img/*.png from results/
+.venv\Scripts\python.exe scripts\eval\eval_air.py --model models/cnn_28_aug.pt
+.venv\Scripts\python.exe scripts\eval\eval_early.py
+.venv\Scripts\python.exe scripts\eval\calibration.py
+.venv\Scripts\python.exe scripts\bench\bench_latency.py [--quick]
+.venv\Scripts\python.exe scripts\bench\bench_stt.py [--from-wavs]
+.venv\Scripts\python.exe scripts\report\make_charts.py          # rewrites docs/img/*.png from results/
 
-# 4. Play
-.venv\Scripts\python.exe day1_draw.py                    # live guesses, n = new round, y = friend guessed, q = quit
-.venv\Scripts\python.exe day1_draw.py --voice            # friend guesses by voice (tiny.en)
-.venv\Scripts\python.exe day1_draw.py --record           # also record the window to recordings/*.mp4
-.venv\Scripts\python.exe scripts\make_gif.py recordings\<run>.mp4 --start 5 --end 15 --width 640 --fps 10
+# 4. Play (untimed Humans vs AI: first correct guess wins the point; the drawer rotates after every round)
+.venv\Scripts\python.exe play.py                    # live guesses, n = new round, y = friend guessed, x = skip, q = quit
+.venv\Scripts\python.exe play.py --players "Anna,Ben"   # names on screen: "Anna draws - Ben guesses"
+.venv\Scripts\python.exe play.py --round-seconds 20   # the old 20 s timed mode (all measured live rounds used it)
+.venv\Scripts\python.exe play.py --voice            # friend guesses by voice (tiny.en)
+.venv\Scripts\python.exe play.py --record           # also record the window to recordings/*.mp4
+.venv\Scripts\python.exe scripts\report\make_gif.py recordings\<run>.mp4 --start 5 --end 15 --width 640 --fps 10
 ```
 
-Tests live in `tests/` (for example `tests/test_strokes_equiv.py` for the bit-identical preprocess and `tests/test_onnx.py` for ONNX vs torch agreement) and several need the local data or models. `python day1_draw.py --help` lists the live options (`--model`, `--backend`, `--threads`, `--reference-preprocess`, `--whisper-size`, `--record-path`, `--record-fps`).
+Tests live in `tests/` (for example `tests/test_strokes_equiv.py` for the bit-identical preprocess and `tests/test_onnx.py` for ONNX vs torch agreement) and several need the local data or models. `python play.py --help` lists the live options (`--model`, `--backend`, `--threads`, `--round-seconds`, `--players`, `--reference-preprocess`, `--whisper-size`, `--record-path`, `--record-fps`).
 
 ## Two-player mode (two screens)
 
-One laptop, two screens. The drawer looks at the laptop (camera, word, timer); the guesser looks at a second screen showing only the drawing, the timer, the scores and the voice transcript, and guesses out loud with the same local speech-to-text.
+One laptop, two screens. The drawer looks at the laptop (camera, word, timer); the guesser looks at a second screen showing only the drawing, the elapsed clock (the timer with `--round-seconds`), the Humans vs AI score and the voice transcript, and guesses out loud with the same local speech-to-text.
 
 Setup: Windows Settings -> System -> Display -> Multiple displays -> Extend, then
 
 ```powershell
-.venv\Scripts\python.exe day1_draw.py --two-screen --voice
+.venv\Scripts\python.exe play.py --two-screen --voice
 # --guesser-screen N picks the monitor (0 = primary; default: the first non-primary), --guesser-size WxH forces a size
 ```
 
@@ -217,20 +221,72 @@ The AI runs on the laptop as before, but it is hidden from both players until it
 
 The drawer has to stay silent: the matcher cannot tell whose voice it hears. The extra cost is small, about 2 ms of per-frame busy time (preliminary: measured offline and in short runs without a hand in view). I have not yet tested the fullscreen second-monitor path on a real second monitor or measured a fair friend-vs-AI race with the AI hidden (the 11/13 above was with the AI's top-3 visible).
 
+## Play over a WhatsApp call
+
+Play with a friend who is not in the room, through a normal WhatsApp video call. WhatsApp has no API, so the game does not plug into WhatsApp: it uses WhatsApp Desktop's window screen share, plus two things the laptop can already do (capture its own audio output, capture a screen region). Your friend installs nothing and can be on a Mac or a phone. Virtual cameras and virtual audio devices are generally not accepted by WhatsApp Desktop, so none are used. On Windows 11 24H2 or later the game and WhatsApp can share the webcam.
+
+Two roles that alternate by themselves, with a session scoreboard (you / partner / AI):
+
+- **You draw:** you draw in the air with the webcam. The shared window shows the drawing, timer and scores, but not the word or the AI's guesses; you see the word on your own dashboard. She guesses out loud and the game hears her through the call audio (WASAPI loopback).
+- **She draws:** her WhatsApp video tile is screen-captured and run through the same MediaPipe pipeline (mirrored by default). The shared window shows only a card number; she looks up the word on a card sheet. You guess into your microphone. Nothing on your screen shows the word or the AI's guesses while a round is playing.
+
+Setup:
+
+```powershell
+# 1. Once: make the secret card sheet and send it to her. Do not open it yourself.
+.venv\Scripts\python.exe scripts\tools\make_cards.py --seed MYSEED
+# 2. Start a WhatsApp video call on WhatsApp Desktop.
+# 3. Start the game (add --role guess to start with her drawing, --select-region the first time, see below)
+.venv\Scripts\python.exe play.py --call --deck MYSEED --partner-name Anna
+# 4. In the call, share the window titled "air-pictionary - share this window".
+# 5. Put WhatsApp and the game side by side so the game does not cover her video.
+# 6. Once sharing has started, turn your WhatsApp camera off.
+```
+
+Step 6 matters: while WhatsApp and the game both use the webcam, each gets about 1 fps, and on this laptop the game's capture stays at about 1 fps even after WhatsApp lets go of the camera. In `--call` mode the game watches the webcam and reopens it by itself when it delivers fewer than 3 usable frames per second (black frames do not count) over 2 s. It retries at most every 5 s, backing off to 30 s while the camera stays bad. You can also press `w` to reopen it straight away. A reopen freezes the game for a few seconds (2.4 to 3.6 s measured while the camera was held elsewhere); scores and the screen share are kept. Use `--camera-reopen off` to disable the automatic reopen, or `--camera-reopen auto` to use it outside `--call`. Reopens are logged under `camera_reopen` in `results/live/capture_*.json`.
+
+The first time she draws, run with `--select-region` to drag a box around her video tile; it is saved and reused. `r` swaps roles (the speech model is not reloaded; switching the audio source took 70-470 ms).
+
+Rounds alternate by themselves. Press `n` once to start the first round. After every round the result stays up for 5 s with "Next round in 5 - Anna draws"; then the roles swap and the next round starts. During that countdown:
+
+- `n` starts the next round straight away;
+- `r` swaps the roles by hand, and the next round starts in the role you picked;
+- `p` pauses the countdown. While paused, `n` and `r` work by hand; press `p` again to resume (the countdown starts over).
+
+If the swap cannot happen (for example no `--deck` for her turn, or no screen region yet), the game keeps the current role and pauses instead of trying again. `--auto-next SECONDS` changes the countdown, and `--auto-next 0` turns the auto-flow off (manual `n` / `r`, as before).
+
+A key bar at the bottom of the shared window lists the keys for the current role (`u` undo, `c` clear and `w` camera only while you draw). `h` hides or shows it. It is the only game window on your screen while she draws, and she sees it too, which is harmless. The round CSVs get an `auto` column (true = started by the countdown), and the `call` block of `results/live/capture_*.json` counts automatic rounds and swaps, pauses and fallbacks. Checked so far with unit tests and one scripted run (2 s countdown, 4 s rounds: automatic swaps into her turn and back, pause, resume, hidden key bar, `x` and `n` during the countdown); not yet in a real call.
+
+Tips: she should draw slowly, in good light, with her hand large in the frame; turn the call volume up, because the speech detector uses an absolute volume threshold and quiet call audio may not trigger it; use `--remote-mirror off` if her drawings come out reversed.
+
+Status: tracking her screen-captured video works (real call, one 60 s run: hand detected in 83.7% of frames including frames with the hand out of view, hand tracking 19.1 / 22.4 ms median / p95, see `results/remote/`). Not yet verified: complete rounds over a real call, the mirror orientation with her actual drawing, and voice detection on real call audio. Details in [NOTES.md](NOTES.md#whatsapp-call-mode).
+
 ## Repo layout
 
 ```
-day1_draw.py          main app: camera, gestures, drawing, dashboard, live guesses, rounds, voice, --record
-airdraw/              hand tracker, gestures, strokes + rasterizer, classifier, GRU (seq.py), augmentation,
-                      speech + matching, game logic, metrics, UI
-build_dataset.py, train_cnn.py, train_rnn.py, export_onnx.py
-eval_air.py, eval_early.py            air-vs-screen and early-guess evaluation
-scripts/              Quick, Draw! download, calibration, latency and STT benchmarks, charts, GIF
-tests/                equivalence and unit tests
-configs/              categories, augmentation magnitudes, synonym table
-results/              raw measurement CSVs and summaries
-docs/img/             charts used above
-NOTES.md              detailed engineering log (day by day)
+play.py                main app: camera, gestures, drawing, dashboard, live guesses, rounds, voice, --record, --two-screen, --call
+airdraw/
+  paths.py, stats.py   repo paths (incl. results sub-folders), Wilson / binomial helpers
+  categories.py        reads configs/categories.txt
+  metrics.py           per-stage latency timer
+  tracking/            camera thread, screen-region capture (call mode), MediaPipe hand tracker, gestures, One Euro filters, stroke storage
+  ml/                  shared rasterizer (strokes), augmentation, CNN + GRU models, live classifier,
+                       dataset/cache helpers, prefix replay
+  game/                round logic (rounds.py), call mode (call.py), card deck, faster-whisper speech (mic or loopback), transcript matcher
+  ui/                  OpenCV dashboard + guesser view, second-screen placement, window recorder
+scripts/
+  data/                Quick, Draw! download, dataset build, air-vs-QD stroke stats
+  train/               train_cnn, train_rnn, export_onnx
+  eval/                eval_air, eval_early, calibration, paired_compare, gesture analysis
+  bench/               camera, latency, STT, remote-tracking benchmarks, preprocess profile
+  tools/               make_cards (secret card sheet for call mode)
+  report/              make_charts (docs/img), make_gif
+tests/                 equivalence and unit tests
+configs/               categories, augmentation magnitudes, synonym table
+results/               raw measurements by topic: air_eval, calibration, camera, early_guess, gestures,
+                       latency, live, stt, training
+docs/img/              charts used above
+NOTES.md               detailed engineering log (day by day)
 ```
 
 ## Hardware

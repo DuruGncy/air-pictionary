@@ -1,8 +1,9 @@
 """The category list (configs/categories.txt), shared by download, dataset build and the live app."""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_PATH = ROOT / "configs" / "categories.txt"
+from airdraw.paths import CONFIGS
+
+DEFAULT_PATH = CONFIGS / "categories.txt"
 
 
 def read_categories(path=DEFAULT_PATH) -> list[str]:

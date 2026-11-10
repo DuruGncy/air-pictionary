@@ -1,0 +1,3 @@
+target,outcome,duration_ms,t_first_correct_ms,t_lock_ms,frac_points_first_correct,n_points,top1_final,p_top1_final,ai_history
+smiley face,ai,10911.9000,10608.3000,10911.9000,0.9189,37,smiley face,0.7718,lightning@4.9s>moon@5.1s>moustache@5.2s>ladder@5.3s>pear@5.4s>moon@5.5s>eyeglasses@7.7s>cup@8.5s>lightning@10.2s>smiley face@10.6s
+eyeglasses,friend,3503.7000,,,,0,,,

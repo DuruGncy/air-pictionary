@@ -23,7 +23,7 @@ Why MJPG: it is a compressed format over USB, so the camera can send 30 fps at 6
 
 Why a threaded reader: it overlaps capture with processing, always uses the newest frame, and never processes the same frame twice (which would inflate FPS).
 
-### Table A: Camera alone (bench_camera.py, no processing)
+### Table A: Camera alone (scripts/bench/bench_camera.py, no processing)
 
 | Config | Reported FOURCC | Reported FPS | Measured delivery fps | Read median (ms) | Read p95 (ms) | Exposure |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Why a threaded reader: it overlaps capture with processing, always uses the newe
 
 Lighting: current room lighting, time of run: 17:52 local. Auto exposure -1 means the driver did not report it.
 
-### Table B: End-to-end (day1_draw.py, same lighting, ~60 s, hand moving)
+### Table B: End-to-end (play.py, same lighting, ~60 s, hand moving)
 
 | Config | Loop fps | Camera fps | capture med/p95 | frame_total med/p95 | frame_age med | dropped % |
 |---|---|---|---|---|---|---|
@@ -57,7 +57,7 @@ Result: more light raised delivery from 10.0 to 16.6 fps (+66%) and brightness f
 
 Method: webcams with auto-exposure lengthen the exposure time in dim light, and a 66 ms exposure caps the camera at ~15 fps. If fps rises in bright light, and also in dim light with manual exposure, then exposure is the limit, not USB or decoding.
 
-### Table D: Auto-exposure check (bench_camera.py, default config, 8 s, ~18:15)
+### Table D: Auto-exposure check (scripts/bench/bench_camera.py, default config, 8 s, ~18:15)
 
 | Run | Flags | Delivery fps | Read median / p95 (ms) | Mean brightness (0-255) |
 |---|---|---|---|---|
@@ -77,16 +77,16 @@ Method: webcams with auto-exposure lengthen the exposure time in dim light, and 
 
 ## Day 1: gesture reliability
 
-Method: hold each pose ~15 s with its label key (1 draw, 2 hover, 3 palm, 4 no hand), then 0; run `analyze_day1.py` with a 500 ms grace per segment.
+Method: hold each pose ~15 s with its label key (1 draw, 2 hover, 3 palm, 4 no hand), then 0; run `scripts/eval/analyze_gestures.py` with a 500 ms grace per segment.
 
-Partial result already logged (`results/day1_gestures_debounce3_hyst.csv`, only hover and none were labelled):
+Partial result already logged (`results/gestures/log_debounce3_hyst.csv`, only hover and none were labelled):
 
 | Gesture | Frames | Raw acc. | Debounced acc. | Raw flicker/min | Debounced flicker/min |
 |---|---|---|---|---|---|
 | hover | 115 | 28.7% | 27.8% | 50.3 | 20.1 |
 | none | 33 | 100.0% | 100.0% | 0.0 | 0.0 |
 
-Full run, all 4 gestures (run 1, `results/day1_gestures_run1_distance.csv`, 18:2x, brighter room, distance method + hysteresis, debounce 3):
+Full run, all 4 gestures (run 1, `results/gestures/log_run1_distance.csv`, 18:2x, brighter room, distance method + hysteresis, debounce 3):
 
 | Gesture | Frames | Raw acc. | Debounced acc. | Raw flicker/min | Debounced flicker/min |
 |---|---|---|---|---|---|
@@ -107,7 +107,7 @@ Diagnosis: most errors are tracking dropouts (MediaPipe loses the hand), not fin
 
 ### Day 1c: gesture tuning (record once, evaluate offline)
 
-Method: while labelling, `day1_draw.py` now also saves every frame's image + 3D world landmarks (`results/day1_landmarks_<tag>.npz`). `eval_gestures_offline.py` replays one recording through every variant without the camera, so all variants are compared on identical frames. Only MediaPipe's detection confidence needs a separate recording.
+Method: while labelling, `play.py` now also saves every frame's image + 3D world landmarks (`results/gestures/landmarks_<tag>.npz`). `scripts/eval/eval_gestures_offline.py` replays one recording through every variant without the camera, so all variants are compared on identical frames. Only MediaPipe's detection confidence needs a separate recording.
 
 Run 2 (18:58, default settings: distance 1.15/1.0, confidence 0.5, debounce 3):
 
@@ -152,11 +152,11 @@ Conclusions:
 - Split per class by md5(key_id): 6000 / 1000 / 1000 train / val / test (180k / 30k / 30k total).
 - Known bias: first-N recognized drawings in file order; recognized-only favours finished, cleaner drawings than a player will produce.
 
-### Shared pipeline (`airdraw/strokes.py`)
+### Shared pipeline (`airdraw/ml/strokes.py`)
 - Why: air drawings (raw pixel coords + timestamps) go through `simplify_like_quickdraw` (align top-left, scale longest side to 255, 1 px resample, RDP eps 2.0), so both sources end in identical `[[xs],[ys]]` 0-255 strokes. Quick, Draw! data is NOT re-simplified.
 - One `rasterize()` for both: 288 px canvas (pad 16), anti-aliased lines of width 16 units, centred by bounding box, INTER_AREA down to 28x28 (~1.6 px lines).
 - Test: an air-format drawing vs the same shape pre-simplified gives rasterize IoU 0.919.
-- `truncate(frac)` is prepared for the Day 5 early-guess test. Sanity grid: `results/day2_samples.png`.
+- `truncate(frac)` is prepared for the Day 5 early-guess test. Sanity grid: `results/training/samples.png`.
 
 ### Model and training
 DoodleCNN: 3x (conv3x3-BN-ReLU-maxpool, 32/64/128 channels) + dropout 0.3 + linear, 127,486 params. AdamW (wd 1e-4), OneCycle max lr 3e-3, batch 256, 10 epochs, no augmentation (clean baseline for Day 4), seed 0.
@@ -172,7 +172,7 @@ DoodleCNN: 3x (conv3x3-BN-ReLU-maxpool, 32/64/128 channels) + dropout 0.3 + line
 | CPU throughput, batch 256, 16 threads | 4594 img/s |
 | CPU throughput, batch 256, 1 thread | 923 img/s |
 
-Training curve (`results/day2_cnn_curve.csv`):
+Training curve (`results/training/cnn_curve.csv`):
 
 | Epoch | Train loss | Val loss | Val acc |
 |---|---|---|---|
@@ -220,7 +220,7 @@ The air-drawing TEST set (frozen, never trained on) must be recorded by the user
 
 ## Day 3: live guesses and rounds
 
-What was added: `airdraw/classifier.py` (`LiveClassifier`: simplify + RDP + rasterize = stage `preprocess`, CNN forward = stage `cnn`, top-3 softmax), `airdraw/game.py` (20 s round; the AI "locks" when top-1 is the target with p >= 0.5 for 3 consecutive classifications; the friend wins via key `y`, no speech yet) and a round mode in `day1_draw.py`. The classifier only runs on frames where the drawing changed (`Drawing.version`). Model: Day 2 `models/cnn_28.pt` (30 classes, no augmentation), torch default threads.
+What was added: `airdraw/ml/classifier.py` (`LiveClassifier`: simplify + RDP + rasterize = stage `preprocess`, CNN forward = stage `cnn`, top-3 softmax), `airdraw/game/rounds.py` (20 s round; the AI "locks" when top-1 is the target with p >= 0.5 for 3 consecutive classifications; the friend wins via key `y`, no speech yet) and a round mode in `play.py`. The classifier only runs on frames where the drawing changed (`Drawing.version`). Model: Day 2 `models/cnn_28.pt` (30 classes, no augmentation), torch default threads.
 
 Rounds are saved to `data/air_rounds/*.ndjson` (with `guess_history`). They are BIASED (the player sees the live guesses and adapts the drawing to them), so they are NOT the frozen air test set; that stays `data/air/` (27 drawings, never used for training).
 
@@ -299,7 +299,7 @@ The 3 rounds without an AI win:
 - **Sample sizes:** 16 rounds, 12 distinct targets (cat, cloud, crown, eyeglasses twice), one player who adapts to the live guess display. Anecdotes, not measurements.
 
 ### Day 3 data notes (provenance)
-- `day1_latency_*_threaded_cls.csv` (21:02) covers ONE run: 5174 frames at ~60 ms = ~312 s, so it started ~20:57, consistent with the first round drawing at 20:58:53 and the last at 21:01:58. The `*_threaded_cls` gestures CSV (665 bytes, 22 rows) and landmarks npz (2.4 KB) date from 20:55, an earlier short session with the same tag that was not overwritten; they are not part of this run and are not used.
+- `results/live/latency_*_threaded_cls.csv` (21:02) covers ONE run: 5174 frames at ~60 ms = ~312 s, so it started ~20:57, consistent with the first round drawing at 20:58:53 and the last at 21:01:58. The `*_threaded_cls` gestures CSV (665 bytes, 22 rows) and landmarks npz (2.4 KB) date from 20:55, an earlier short session with the same tag that was not overwritten; they are not part of this run and are not used.
 - The nocls run (21:02-21:10, 8201 frames = 494 s) and the sync run (21:11-21:12, 1214 frames = 73 s) do not overlap. Sync-session round files: tree, bird, eye, pear.
 - `data/air_rounds/` holds one file per target word; repeated targets append.
 
@@ -307,7 +307,7 @@ The 3 rounds without an AI win:
 
 ### Protocol
 - **Dev** = `data/air_rounds` (16 truncated live-round drawings): used to choose the smoothing filter and to set augmentation magnitudes. **Test** = `data/air` (90 drawings, 3 per class, all 30 classes, made in plain drawing mode, frozen): report only, never tuned on. 95% Wilson CIs everywhere; paired comparisons use exact McNemar and a paired bootstrap (10k resamples, seed 0).
-- Smoothing is applied offline to the saved RAW strokes (`airdraw.filters.smooth_strokes`) before the shared simplification, so every filter sees the identical drawing. Raw data: `results/day4_air_eval_cnn_28*.csv`, summaries `results/day4_air_summary_cnn_28*.md`, paired analysis `results/day4_paired_test.md/.csv`.
+- Smoothing is applied offline to the saved RAW strokes (`airdraw.tracking.filters.smooth_strokes`) before the shared simplification, so every filter sees the identical drawing. Raw data: `results/air_eval/eval_cnn_28*.csv`, summaries `results/air_eval/summary_cnn_28*.md`, paired analysis `results/air_eval/paired_cnn_aug.md/.csv`.
 
 ### Headline (filter none)
 | Model | QD test top-1 (n=30000) | Air test top-1 (n=90) | Gap QD - air [approx 95% CI] | Air dev top-1 (n=16) |
@@ -327,9 +327,9 @@ Gap CI = QD point estimate minus the air Wilson interval (the QD CI is +-0.3 pp 
 | ma5 (moving average, 5 pts) | 68.8% | 92.2% | 4/90 |
 | gauss128 | 62.5% | 90.0% | 6/90 |
 
-Full grid (ma3/ma9, gauss64/256) in `results/day4_air_summary_cnn_28.md`. Mild filters (oe_display, ma3, gauss64) change 0-4 of 90 predictions with mixed sign; stronger ones erase real corners and cost accuracy (oe_xstrong collapses to 43%). The augmented model behaves the same way (none selected on dev too). Smoothing does not help here.
+Full grid (ma3/ma9, gauss64/256) in `results/air_eval/summary_cnn_28.md`. Mild filters (oe_display, ma3, gauss64) change 0-4 of 90 predictions with mixed sign; stronger ones erase real corners and cost accuracy (oe_xstrong collapses to 43%). The augmented model behaves the same way (none selected on dev too). Smoothing does not help here.
 
-### Air vs Quick, Draw! stroke statistics (`scripts/air_stats.py`, median)
+### Air vs Quick, Draw! stroke statistics (`scripts/data/air_stats.py`, median)
 | Metric | air dev (n=16) | QD train sample (n=1500) | air test, reference only (n=90) |
 |---|---|---|---|
 | Jitter RMS, simplified (0-255 units) | 0.44 | 0.30 | 0.51 |
@@ -341,10 +341,10 @@ Full grid (ma3/ma9, gauss64/256) in `results/day4_air_summary_cnn_28.md`. Mild f
 
 Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer strokes and far more hooked stroke ends (pen up/down lag) than QD. Test-set reference numbers moved when the set grew from 27 to 90 drawings: jitter 0.54 -> 0.51, strokes 2.0 [1,3] -> 2.0 [1,4], points/stroke 25.5 -> 23.8, ink 1075 -> 1073, aspect 1.27 -> 1.13, hooks > 45 deg 48.0% -> 48.8%. Same picture; the dev set (truncated rounds) has less ink and a wider aspect than test, a hint that dev is not representative of the test drawings. Magnitudes were NOT re-tuned to these (test stays report only).
 
-### Augmentation design (`airdraw/augment.py`, `configs/augment.json`, `models/cnn_28_aug.pt`)
+### Augmentation design (`airdraw/ml/augment.py`, `configs/augment.json`, `models/cnn_28_aug.pt`)
 - **Where:** on the strokes, BEFORE `simplify_like_quickdraw`, then the unchanged shared rasterizer. Noise is added in the "raw" domain and shaped by RDP exactly as real fingertip noise is: jitter under ~2 units is flattened by RDP, larger jitter survives as extra corners. Augmenting after simplification or on the 28x28 image would skip that interaction and teach a noise distribution the test data never shows.
 - **Components** (per drawing, ranges sampled uniformly): global affine (p 0.8: rotation +-10 deg, scale 0.85-1.15 per axis, shear 0.15); tiny-stroke drop (p 0.05); pen-up-lag connector segment between strokes (p 0.25); end hooks (p 0.4, 3-12 units, up to 60 deg) and end trims (p 0.1); resample at camera-like frame spacing 4-10 units; low-frequency wobble (p 0.7, amplitude 0.5-3, scale 25-70 units); per-point jitter (p 0.9, sigma 0.3-1.0).
-- **Magnitudes from dev stats only** (`results/day4_air_stats.md`): jitter 0.44 vs 0.30, frame spacing from the 9.6-unit raw step, hook rate 35% vs 8%. Examples: `results/day4_augment_examples.png`. Not modelled: the wider air aspect ratio (scale range is shared by x and y).
+- **Magnitudes from dev stats only** (`results/air_eval/air_stats.md`): jitter 0.44 vs 0.30, frame spacing from the 9.6-unit raw step, hook rate 35% vs 8%. Examples: `results/training/augment_examples.png`. Not modelled: the wider air aspect ratio (scale range is shared by x and y).
 - **Cost:** training ~35 min vs ~22 min; inference cost identical (same CNN).
 
 ### Paired comparison, filter none
@@ -362,7 +362,7 @@ Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer st
 ### Error analysis (air test, filter none)
 - **Baseline (7 errors):** duck -> bird x2, mug -> cup, and 4 singletons (car -> cloud, cup -> ladder, eye -> moon, mug -> fish). **Aug (4 errors):** car -> ice cream, cup -> ladder, duck -> bird, mug -> bird.
 - 6/7 baseline and 4/4 aug errors have a true class inside the confusable pairs (cat/dog, cup/mug, apple/pear, car/van, bird/duck; 30/90 of the test set), concentrated in cup, mug, duck and car. But only 3/7 (baseline) and 1/4 (aug) are the partner-class confusion itself; the rest scatter (cup -> ladder, mug -> fish, car -> cloud).
-- Per class, air accuracy loosely tracks QD difficulty (correlation of per-class air top-1 with QD per-class test accuracy: 0.56 baseline, 0.61 aug). The weakest QD classes (bird 72%, cup 72%, mug 79%) include two of the air error classes, though air bird was 3/3. With n=3 per class these are anecdotes. Detail: `results/day4_paired_test.md`.
+- Per class, air accuracy loosely tracks QD difficulty (correlation of per-class air top-1 with QD per-class test accuracy: 0.56 baseline, 0.61 aug). The weakest QD classes (bird 72%, cup 72%, mug 79%) include two of the air error classes, though air bird was 3/3. With n=3 per class these are anecdotes. Detail: `results/air_eval/paired_cnn_aug.md`.
 
 ### Interpretation (honest)
 - **The air-vs-screen gap on this player's deliberate drawings is about 0 pp** (+0.6 baseline, -2.6 aug; both CIs span 0 and are wide, roughly -5 to +8 pp). The claim is "no measurable gap at n=90"; a gap of a few pp cannot be ruled out.
@@ -373,12 +373,12 @@ Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer st
 
 ## Day 5: stroke model, early-guess comparison, voice race
 
-### Stroke-sequence model (GRU, `airdraw/seq.py`, `train_rnn.py`)
+### Stroke-sequence model (GRU, `airdraw/ml/seq.py`, `scripts/train/train_rnn.py`)
 - **Input:** the SAME `prepare()` output as the CNN (aligned, scaled to 0-255, 1 px resample, RDP eps 2), encoded per point as `[dx, dy, new_stroke, x, y]` (all /255). The first point of the drawing carries the pen flag too, so a prefix of a drawing encodes exactly like a shorter drawing. Capped at 100 points (keep the first 100), which covers 99% of Quick, Draw! (p99 = 97-99 points; 0.85-0.95% of drawings truncated; median 35-36 points, 3 strokes).
 - **Architecture:** causal 2x Conv1d (64 ch, kernel 5) + 2-layer GRU (hidden 128) + dropout 0.3 + linear. 199,646 params vs the CNN's 127,486. Loss on the last valid state of the full drawing only. AdamW wd 1e-4, OneCycle max lr 3e-3, batch 256, length-bucketed batches, 6 epochs (best epoch = last).
 - **Same data:** the Day 2 split (180k / 30k / 30k) was verified bit-exactly: row order, key_ids and labels match; 256 rasters per split are bit-identical.
 - **Training cost:** 406 s/epoch clean (2435 s total), 634 s/epoch with augmentation (3805 s).
-- Raw: `results/day5_rnn_metrics.json`, `results/day5_rnn_metrics_aug.json`, `results/day5_train_rnn*.log`.
+- Raw: `results/training/rnn_metrics.json`, `results/training/rnn_metrics_aug.json`, `results/training/train_rnn*.log`.
 
 ### Air-vs-screen for both model types (filter none)
 | Model | QD test top-1 / top-3 (n=30000) | Air test top-1 (n=90) [95% CI] | Air test top-3 | Gap QD - air | Batch-1 median, 16 threads |
@@ -388,9 +388,9 @@ Air strokes have about 1.5x the jitter, about 2x the points per stroke, fewer st
 | `rnn_seq` | 91.3% / 98.6% | 67.8% (61/90) [57.6, 76.5] | 93.3% | +23.5 pp | 9.53 ms (36 pts), 22.3 ms (100 pts) |
 | `rnn_seq_aug` | 91.1% / 98.5% | 84.4% (76/90) [75.6, 90.5] | 96.7% | +6.7 pp | 9.13 ms (36 pts), 21.7 ms (100 pts) |
 
-Latency is the model forward only (50 warm-up + 500 timed calls, no packing, random input of the stated length). 1 thread: GRU aug 4.9 ms (36 pts) / 12.6 ms (100 pts), CNN aug 2.2 ms. Gap CI = QD point estimate minus the air Wilson interval. Raw: `results/day4_air_summary_{cnn_28,cnn_28_aug,rnn_seq,rnn_seq_aug}.md`.
+Latency is the model forward only (50 warm-up + 500 timed calls, no packing, random input of the stated length). 1 thread: GRU aug 4.9 ms (36 pts) / 12.6 ms (100 pts), CNN aug 2.2 ms. Gap CI = QD point estimate minus the air Wilson interval. Raw: `results/air_eval/summary_{cnn_28,cnn_28_aug,rnn_seq,rnn_seq_aug}.md`.
 
-**Paired, air test (`results/day5_gru_paired.md`):**
+**Paired, air test (`results/air_eval/paired_gru.md`):**
 | Comparison | Discordant | Exact McNemar | Mean p(true) diff [bootstrap 95% CI] |
 |---|---|---|---|
 | `rnn_seq` vs `rnn_seq_aug` | 19 fixed by aug, 4 broken | p = 0.0026 | +0.150 [+0.087, +0.215] |
@@ -405,7 +405,7 @@ Latency is the model forward only (50 warm-up + 500 timed calls, no packing, ran
 - Even augmented, the GRU is behind the CNN (76 vs 86 of 90, p = 0.013) and about 5x slower at typical length (9.1 vs 1.8 ms).
 - **Caveat on dev rows:** the dev set grew from 16 to 22 drawings with the Day 5 rounds, so dev rows are NOT comparable between the GRU runs (and the CNN dev rows are n=16). The test set is the same 90 drawings for all four models.
 
-### Early-guess comparison (`eval_early.py`, `results/day5_early_summary.md`, plot `results/day5_early_curve.png`)
+### Early-guess comparison (`scripts/eval/eval_early.py`, `results/early_guess/summary.md`, plot `results/early_guess/curve.png`)
 **Protocol.** Raw prefixes of each drawing by points at 5% steps (20 steps), each prefix fully re-preprocessed through the model's live `classify()` like the running app (not a mask on the final raster). Air = frozen test set (n=90, primary axis = % of points; a drawing-time axis is also in the summary). QD reference: 50 per class (n=1500, seed 0) through the same live path; its top-1 at 100% agrees with the Day 2 rasters on 99.5% of drawings (8/1500 and 7/1500 differ). Sanity check: the 100% point reproduces Day 4 per drawing for all four models (0 top-1 mismatches, max |p(true) diff| 1e-5). f_stable = smallest prefix after which the prediction stays correct; "never" = wrong at 100%.
 
 | Model | Set | AUC top-1 | Top-1 @25 / 50 / 75 / 100% | Median f_stable | Stably correct by 25 / 50 / 75% |
@@ -428,10 +428,10 @@ Median f_stable is over the drawings that end up stably correct only (air n = 83
 
 **Conclusion.** The sequence model does NOT guess earlier. The hypothesis "a model that sees strokes in order recognises a drawing sooner" does not hold here, even on clean Quick, Draw! (median stable 60% vs 55%; AUC 0.46-0.47 vs 0.53). Both architectures need about half the drawing; on air the CNN is ahead at every checkpoint from 50% on. Candidate reasons (not tested): the GRU was trained on full drawings only (no intermediate-step loss), and a partial raster looks like a plausible smaller drawing to the CNN. "Confident wrong" (top-1 wrong with p >= 0.5 at some prefix) occurs on 80-89 of 90 air drawings for every model (CNN aug 80, GRU clean 89), mostly at 5-10% drawn when a single stroke looks like a line or circle; this is why the lock rule needs 3 consecutive classifications. Median lock (game rule) is at 50-55% of the points for the CNNs.
 
-### Voice guessing (`airdraw/speech.py`, `airdraw/matching.py`, `configs/synonyms.json`)
+### Voice guessing (`airdraw/game/speech.py`, `airdraw/game/matching.py`, `configs/synonyms.json`)
 **Design.** `sounddevice` microphone thread; own energy VAD (cuts an utterance at a pause); faster-whisper, int8, CPU, English, greedy decoding, `initial_prompt` listing the 30 categories. A `no_speech_prob > 0.6` rejection was added after a hum made the primed model hallucinate "the sun, the sun". The matcher maps a transcript to a category: plurals, synonyms (`configs/synonyms.json`), n-grams ("ice cream", "smiley face"), last mention wins, fuzzy matching only for words of >= 4/5 letters, confusable pairs (cup/mug, cat/dog, car/van, apple/pear, bird/duck) never mapped into each other, homophones not mapped. Tests: `tests/test_matching.py`, `tests/test_vad.py`.
 
-**STT benchmark on the user's real voice** (`scripts/bench_stt.py`, 38 recorded utterances, cpu_threads 2, beam 1, int8, no camera running; `results/day5_stt_bench.md`):
+**STT benchmark on the user's real voice** (`scripts/bench/bench_stt.py`, 38 recorded utterances, cpu_threads 2, beam 1, int8, no camera running; `results/stt/stt_bench.md`):
 | Model | Match acc | Raw acc | STT median / p95 (ms) | Load (ms) |
 |---|---|---|---|---|
 | `tiny.en` | 76.3% | 73.7% | 872 / 1096 | 2020 |
@@ -448,7 +448,7 @@ Match acc = the matcher's category equals the expected word; raw acc = normalise
 - "dog, no, cat" -> "Duck, no." at every size: the VAD cut at the pause and the corrected word was lost.
 - "I think it's a car" -> "I think it's a cough." (tiny), "I think I took off." (small).
 
-**Voice rounds in the live game** (13 rounds, `results/day5_rounds_debounce3_hyst_mjpg_fps30_threaded_cls_voice_tiny.en.csv`):
+**Voice rounds in the live game** (13 rounds, `results/live/voice_rounds_debounce3_hyst_mjpg_fps30_threaded_cls_voice_tiny.en.csv`):
 | | Day 3 (friend = key press) | Day 5 (friend = voice, `tiny.en`) |
 |---|---|---|
 | Rounds | 16 | 13 |
@@ -458,7 +458,7 @@ Match acc = the matcher's category equals the expected word; raw acc = normalise
 | In-game STT per utterance, median of per-round medians | n/a | 606 ms (range 566-682 ms) |
 | Utterances / wrong guesses / late utterances | n/a | 30 / 2 / 0 |
 
-The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in the moustache round) and the friend still won both rounds after correcting. The race flipped from 13/16 for the AI to 11/13 for the friend, but these are not the same experiment: in Day 3 the friend only pressed a key (no recognition error, no speaking time) and the drawings differ. Small n, one player; a plausibility check, not a statistic. Likely cause: the STT bench ran at 19:20 while the GRU training was still using the CPU (it finished at 19:30, results/day5_train_rnn.log), whereas the voice rounds ran on an otherwise idle CPU; the bench latencies are therefore pessimistic, the relative ranking of the sizes is unaffected.
+The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in the moustache round) and the friend still won both rounds after correcting. The race flipped from 13/16 for the AI to 11/13 for the friend, but these are not the same experiment: in Day 3 the friend only pressed a key (no recognition error, no speaking time) and the drawings differ. Small n, one player; a plausibility check, not a statistic. Likely cause: the STT bench ran at 19:20 while the GRU training was still using the CPU (it finished at 19:30, results/training/train_rnn.log), whereas the voice rounds ran on an otherwise idle CPU; the bench latencies are therefore pessimistic, the relative ranking of the sizes is unaffected.
 
 ### Decisions
 - **Live default stays `cnn_28_aug`:** more accurate on air than either GRU (95.6% vs 84.4%), about 5x faster (1.8 vs 9.1 ms at typical length), and it guesses earlier. The GRU stays selectable (`--model models/rnn_seq_aug.pt`) as a documented comparison, not a Day 6 ONNX target.
@@ -467,10 +467,10 @@ The two wrong guesses were mis-hearings ("tree" in the house round, "tree" in th
 
 ## Day 6: latency, ONNX, quantization
 
-Goal: cut the classifier cost and the MediaPipe contention measured on Day 3 without changing predictions. Machine: AMD Ryzen 7 5800H (16 logical cores, torch default 8 threads), Windows 11, Python 3.13.15, torch 2.15.0+cpu, onnxruntime 1.31.1, onnx 1.23.2, numpy 2.5.4. Offline numbers: `results/day6_latency_bench.md` (2240 raw air prefixes from `data/air` + `data/air_rounds`, 5% point steps, timing only; 30 warm-up samples skipped per cell; variants interleaved and randomized; repeat 3, 185 s). Export: `results/day6_onnx_export.md`.
+Goal: cut the classifier cost and the MediaPipe contention measured on Day 3 without changing predictions. Machine: AMD Ryzen 7 5800H (16 logical cores, torch default 8 threads), Windows 11, Python 3.13.15, torch 2.15.0+cpu, onnxruntime 1.31.1, onnx 1.23.2, numpy 2.5.4. Offline numbers: `results/latency/latency_bench.md` (2240 raw air prefixes from `data/air` + `data/air_rounds`, 5% point steps, timing only; 30 warm-up samples skipped per cell; variants interleaved and randomized; repeat 3, 185 s). Export: `results/latency/onnx_export.md`.
 
-### Where the time went (`scripts/profile_preprocess.py --breakdown`)
-Preprocessing, not the CNN, was the classifier cost. Resampling to 1 px inflates the points 5-16x (e.g. 338 raw -> ~1600), and the old RDP issued one batch of numpy calls per split (~70 per drawing); RDP was 45-65% of preprocess. New: breadth-first batched RDP (~7.5 levels) plus batched align/round/dedupe in `airdraw/strokes.py`. The output is **bit-identical** (`tests/test_strokes_equiv.py`: 2240 air prefixes, 2010 QD drawings + 10,050 prefixes, 1500 synthetic drawings, edge cases), so the training path is untouched. Air test stays 86/90 = 95.6% for torch old/new preprocess, onnx and onnx-int8 (checked). A fixed ~1.3 ms floor remains (cv2.resize 288->28 ~0.33 ms + numpy call overhead).
+### Where the time went (`scripts/bench/profile_preprocess.py --breakdown`)
+Preprocessing, not the CNN, was the classifier cost. Resampling to 1 px inflates the points 5-16x (e.g. 338 raw -> ~1600), and the old RDP issued one batch of numpy calls per split (~70 per drawing); RDP was 45-65% of preprocess. New: breadth-first batched RDP (~7.5 levels) plus batched align/round/dedupe in `airdraw/ml/strokes.py`. The output is **bit-identical** (`tests/test_strokes_equiv.py`: 2240 air prefixes, 2010 QD drawings + 10,050 prefixes, 1500 synthetic drawings, edge cases), so the training path is untouched. Air test stays 86/90 = 95.6% for torch old/new preprocess, onnx and onnx-int8 (checked). A fixed ~1.3 ms floor remains (cv2.resize 288->28 ~0.33 ms + numpy call overhead).
 
 ### Table H: Preprocess old vs new, by raw points (offline, ms)
 
@@ -498,7 +498,7 @@ The cost slope per point is ~3x flatter (1-50 -> 301+ points: old +5.0 ms, new +
 
 ONNX fp32 is 4-5x faster than torch at one thread (1.68 -> 0.37 ms) with identical predictions. Torch at 1 thread costs only +0.4 ms forward versus default; ONNX at 1 thread is 0.37-0.5 ms anyway. The GRU is slower at default threads than at 1 (16.3 vs 10.7 ms at 100 points).
 
-### Table J: ONNX export and int8 (`export_onnx.py`, `cnn_28_aug.pt`)
+### Table J: ONNX export and int8 (`scripts/train/export_onnx.py`, `cnn_28_aug.pt`)
 
 opset 17, legacy TorchScript exporter. Static int8: QDQ, per-channel int8 weights with `reduce_range=True` (7-bit), uint8 activations, MinMax calibration on 500 stratified Quick, Draw! TRAIN images (seed 0); the air set is report only, never used for calibration.
 
@@ -541,11 +541,11 @@ Speedup vs config 1 (median): 1.00x, 1.15x, 1.49x, 1.84x, 1.85x. Headline: **4.0
 - Remaining budget: hand tracking ~19 ms + render ~6.6 ms dominate.
 
 ### Reproduce
-- `export_onnx.py` -> `models/cnn_28_aug.onnx`, `.int8.onnx`, `.int8dyn.onnx` (local only) + `results/day6_onnx_export.*`
-- `scripts/profile_preprocess.py [--breakdown]`: preprocess profile
-- `scripts/bench_latency.py` -> `results/day6_latency_bench.{csv,md}`
+- `scripts/train/export_onnx.py` -> `models/cnn_28_aug.onnx`, `.int8.onnx`, `.int8dyn.onnx` (local only) + `results/latency/onnx_export.*`
+- `scripts/bench/profile_preprocess.py [--breakdown]`: preprocess profile
+- `scripts/bench/bench_latency.py` -> `results/latency/latency_bench.{csv,md}`
 - `tests/test_strokes_equiv.py` (old vs new preprocess bit-identical), `tests/test_onnx.py` (ONNX vs torch agreement)
-- Live: `day1_draw.py --backend onnx --threads 1` (defaults); `--backend torch`, `--threads N`, `--reference-preprocess` reproduce the before rows. Result filenames now carry model, backend and a start timestamp (+ collision suffix).
+- Live: `play.py --backend onnx --threads 1` (defaults); `--backend torch`, `--threads N`, `--reference-preprocess` reproduce the before rows. Result filenames now carry model, backend and a start timestamp (+ collision suffix).
 
 ### Decisions
 - **Live default: `--backend onnx --threads 1`** with the optimized preprocess.
@@ -554,7 +554,7 @@ Speedup vs config 1 (median): 1.00x, 1.15x, 1.49x, 1.84x, 1.85x. Headline: **4.0
 
 ## Day 7: calibration, charts, demo recording
 
-Raw: `results/day7_calibration.{md,csv}`, `results/day7_calibration_summary.csv`; reliability plot `docs/img/reliability.png`.
+Raw: `results/calibration/calibration.{md,csv}`, `results/calibration/calibration_summary.csv`; reliability plot `docs/img/reliability.png`.
 
 ### Calibration of `cnn_28_aug` (torch backend; ONNX agrees to 1e-5)
 Top-1 confidence, 10 equal-width bins; air ECE also with 5 bins (n = 90 is small). Overconf = mean conf - accuracy (positive = overconfident).
@@ -575,9 +575,9 @@ Game-rule view (single classification, full drawing): accuracy of the guesses th
 | air_test | 0.7 | 90.0% | 100.0% [95.5%, 100.0%] | 0 |
 | air_test | 0.9 | 80.0% | 100.0% [94.9%, 100.0%] | 0 |
 
-Reliability bins are in `results/day7_calibration.md`. Temperature scaling skipped (QD-test ECE 0.002 <= 0.03).
+Reliability bins are in `results/calibration/calibration.md`. Temperature scaling skipped (QD-test ECE 0.002 <= 0.03).
 
-### Confidently wrong mid-drawing (from `results/day5_early_per_drawing.csv`, not recomputed)
+### Confidently wrong mid-drawing (from `results/early_guess/per_drawing.csv`, not recomputed)
 Prefixes at 5% steps; confidently wrong = top-1 wrong with p >= 0.5 at some prefix; f = first such prefix.
 
 | axis | drawings | ever confidently wrong | median first f | at f <= 10% | at f >= 50% | most common wrong names |
@@ -588,22 +588,22 @@ Prefixes at 5% steps; confidently wrong = top-1 wrong with p >= 0.5 at some pref
 ### Interpretation
 - **On the full drawing the model is well calibrated.** QD ECE 0.002 (n = 30000), so no temperature scaling. Air ECE 0.029 (5 bins) / 0.042 (10 bins) with a slightly negative overconfidence (-0.029: under-confident); with 1-10 drawings in each mid bin the per-bin CIs are wide, so this is "no evidence of miscalibration", not proof.
 - **The lock threshold 0.5 is reasonable at the end of a drawing:** on air it covers 95.6% of drawings at 97.7% accuracy (2 confidently wrong); 0.7 and 0.9 give 0 confidently wrong but cover 90% / 80%. On QD, selective accuracy rises 94.3% -> 97.1% -> 99.1% for 0.5 / 0.7 / 0.9.
-- **Mid-drawing is where confidence misleads:** 80 of 90 air drawings are confidently wrong at some prefix, median first at 10% drawn (52 of them at <= 10%), mostly a single stroke read as moon, lightning or moustache. A single threshold check is not a safe stopping rule while drawing; the 3-consecutive-classifications rule in `airdraw/game.py` exists for this. How often the 3-frame rule itself locks on a wrong answer was not measured (the replay uses a single-step rule on a 5% grid).
+- **Mid-drawing is where confidence misleads:** 80 of 90 air drawings are confidently wrong at some prefix, median first at 10% drawn (52 of them at <= 10%), mostly a single stroke read as moon, lightning or moustache. A single threshold check is not a safe stopping rule while drawing; the 3-consecutive-classifications rule in `airdraw/game/rounds.py` exists for this. How often the 3-frame rule itself locks on a wrong answer was not measured (the replay uses a single-step rule on a 5% grid).
 - **Caveat:** air n = 90, one drawer; calibration was measured on the same test set used for the gap, nothing was fitted on it.
 
 ### Footnote: Table L (Day 6) vs the chart values
-Table L quotes the in-app quit summary (busy p95 44.8 / 30.8 ms, hand_tracking p95 27.0, preprocess p95 6.3). `scripts/make_charts.py` recomputes the same statistics from the result CSVs (busy p95 45.0 / 30.9, hand_tracking p95 27.1, preprocess p95 6.4); medians agree (30.1 -> 28.0). The 0.1-0.2 ms differences are small; the cause (for example a different percentile method or sample window) was not investigated. README and `docs/img/latency.png` use the CSV-derived values.
+Table L quotes the in-app quit summary (busy p95 44.8 / 30.8 ms, hand_tracking p95 27.0, preprocess p95 6.3). `scripts/report/make_charts.py` recomputes the same statistics from the result CSVs (busy p95 45.0 / 30.9, hand_tracking p95 27.1, preprocess p95 6.4); medians agree (30.1 -> 28.0). The 0.1-0.2 ms differences are small; the cause (for example a different percentile method or sample window) was not investigated. README and `docs/img/latency.png` use the CSV-derived values.
 
 ### New tools
-- `scripts/calibration.py`: reliability, ECE / MCE / NLL / Brier, game-rule view, mid-drawing summary -> `results/day7_calibration*`, `docs/img/reliability.png`.
-- `scripts/make_charts.py`: all README charts from `results/*.csv` (`air_vs_screen`, `early_guess`, `latency`, `onnx`) -> `docs/img/`. No argparse: running it (even with `--help`) rewrites the PNGs.
-- `day1_draw.py --record [--record-path P] [--record-fps N]`: records the dashboard window exactly as shown to `recordings/<stamp>_<model>_<backend>.mp4` (gitignored). Encoding runs in a background thread; the loop pays a frame copy, timed as its own stage `record`, which sits inside `busy`, so do not benchmark latency with `--record`. `tests/test_record.py` covers the recorder.
-- `scripts/make_gif.py`: cuts a README GIF from a recording with Pillow (`--start --end --width --fps --colors --palette`).
+- `scripts/eval/calibration.py`: reliability, ECE / MCE / NLL / Brier, game-rule view, mid-drawing summary -> `results/calibration/calibration*`, `docs/img/reliability.png`.
+- `scripts/report/make_charts.py`: all README charts from `results/*.csv` (`air_vs_screen`, `early_guess`, `latency`, `onnx`) -> `docs/img/`. No argparse: running it (even with `--help`) rewrites the PNGs.
+- `play.py --record [--record-path P] [--record-fps N]`: records the dashboard window exactly as shown to `recordings/<stamp>_<model>_<backend>.mp4` (gitignored). Encoding runs in a background thread; the loop pays a frame copy, timed as its own stage `record`, which sits inside `busy`, so do not benchmark latency with `--record`. `tests/test_record.py` covers the recorder.
+- `scripts/report/make_gif.py`: cuts a README GIF from a recording with Pillow (`--start --end --width --fps --colors --palette`).
 
 ### Reproduce
-- `scripts/calibration.py` (needs `data/quickdraw/cache_28.npz`, `data/air`, `models/cnn_28_aug.pt`, `results/day5_early_per_drawing.csv`)
-- `scripts/make_charts.py` (reads `results/` only)
-- Demo: `day1_draw.py --voice --record`, then `scripts/make_gif.py recordings/<run>.mp4 --start S --end E --width 640 --fps 10 --out docs/img/demo.gif`
+- `scripts/eval/calibration.py` (needs `data/quickdraw/cache_28.npz`, `data/air`, `models/cnn_28_aug.pt`, `results/early_guess/per_drawing.csv`)
+- `scripts/report/make_charts.py` (reads `results/` only)
+- Demo: `play.py --voice --record`, then `scripts/report/make_gif.py recordings/<run>.mp4 --start S --end E --width 640 --fps 10 --out docs/img/demo.gif`
 
 ### Decisions
 - README headline: for air drawings the representation mattered more than the architecture; the gap is not measurable at n = 90; calibration is good at the end of a drawing but not mid-drawing.
@@ -619,7 +619,7 @@ Extra after Day 7 (optional extra 4, "two players"). Status: implemented and uni
 - On the result screen both players see the AI's guess timeline (label changes over time).
 
 ### Design
-- `day1_draw.py --two-screen [--guesser-screen N] [--guesser-size WxH] --voice`; the guesser window is `GuesserView` in `airdraw/ui.py`, placed on a monitor by `airdraw/screens.py`.
+- `play.py --two-screen [--guesser-screen N] [--guesser-size WxH] --voice`; the guesser window is `GuesserView` in `airdraw/ui/dashboard.py`, placed on a monitor by `airdraw/ui/screens.py`.
 - `Game.public_round_info()` is the only round data the guesser window sees; `Game.ai_history` records the AI's label changes with timestamps; `format_ai_history` gives the compact string `house@1.2s>cat@3.4s`.
 - Round CSVs have a new `ai_history` column (compact string); the ndjson meta keeps the list.
 - `--record` in two-screen mode writes both views side by side (drawer at 720 high plus the guesser view letterboxed in 1280x720).
@@ -629,6 +629,7 @@ Extra after Day 7 (optional extra 4, "two players"). Status: implemented and uni
 - The guesser window is built only from `Game.public_round_info()` (no target and no AI labels while PLAYING) and a whitelisted voice dict.
 - Tests assert this: `tests/test_two_screen.py`, `tests/test_two_screen_app.py`, `tests/test_guesser_view.py`.
 - Dashboard `ai_hidden` hides the AI panel on the drawer's screen until the lock.
+- Guesser camera (default; `--no-guesser-camera` for the old white canvas): the guesser view shows the drawer's camera frame, which only ever has the strokes and the cursor drawn on it (guesses, word and probabilities live in the dashboard panels, never on `frame`). Tests: camera mode keeps the target/AI-label leak checks and cached == fresh pixels (`tests/test_guesser_view.py`).
 
 ### Table M: Latency of the guesser view (median / p95 ms)
 Each optimization is its own before/after row. Step 1-2 are the first version and its profile; the rest are the fixes. Offline = `render_guesser_view` alone at 1280x720; app = smoke run of the full loop (stages `render_guesser`, `render`, `busy`). Preliminary (see top of section).
@@ -651,6 +652,19 @@ Each optimization is its own before/after row. Step 1-2 are the first version an
 
 Reference: single-window app, `render` 5.8 / 6.6 and `busy` 28.5 / 31.8. So two-screen mode costs about 2 ms of `busy`.
 
+### Table M2: Guesser camera (median / p95 ms, offline `GuesserView.render`)
+Live camera behind the drawing on the guesser screen. Offline micro-bench: a growing synthetic air drawing (8 strokes, ~330 points, 640x480 camera, a different camera frame every call), 300 calls after 30 warm-up, median of 3 runs; OpenCV default threads (16 on this laptop, play.py does not set them), single-thread in brackets. Excludes `imshow`: with the camera the image changes every frame, so the guesser window is now repainted every frame (before: only when `version` changed). Live app not measured yet (needs the webcam).
+
+| step | change | 1280x720 | 1920x1080 |
+|---|---|---|---|
+| 0 | camera off (white canvas, cached strokes) | 0.75 / 1.33 (1t: 0.73 / 1.40) | 0.83 / 2.58 (1t: 0.82 / 2.55) |
+| 1 | camera, option (b): clean camera copy + all strokes redrawn crisp at guesser scale every frame (rejected) | 4.84 / 6.75 | 8.73 / 12.27 |
+| 2 | camera, option (a): drawer frame (strokes already on it at 640x480), resized into the canvas, `INTER_AREA` | 1.64 / 2.35 (1t: 5.10 / 5.32) | 1.04 / 1.44 (1t: 2.31 / 2.62) |
+| 3 | camera, option (a), `INTER_LINEAR` (kept) | 0.54 / 0.87 (1t: 1.10 / 1.21) | 1.01 / 1.43 (1t: 2.31 / 2.55) |
+
+- (b) was dominated by the strokes: thick antialiased polylines over the whole drawing cost 4.5 ms (720p) / 7.4 ms (1080p) per frame once the canvas can no longer be cached. (a) reuses the strokes the drawer frame already has, so the guesser render is just a resize + paste. The price: strokes are upscaled ~1.7x at 1080p (slightly soft, still clearly readable), and strokes outside the camera frame are not shown.
+- `INTER_LINEAR` is never slower than `INTER_AREA` and 3-5x faster at 720p (a downscale, 0.96x, where AREA takes its slow path); for the upscale at 1080p both are the same.
+
 ### Lesson
 - Measure the whole loop. After Fix A the guesser render was 0.9 ms yet `render` was still 15 ms and `busy` 38 ms. The remaining cost was inside `cv2.waitKey`: Windows rescales the image on paint when the image size differs from the window client size. It was not in our code, so a profile of our own functions could not show it.
 - The biggest single cost was not drawing at all but filling the background (~10 ms); the antialiased strokes were second.
@@ -666,8 +680,66 @@ Plan: about 10 voice rounds with `--two-screen --voice`, the guesser seeing only
 Caveats to state with the result: one drawer, one guesser, a small number of rounds (no significance), and the drawer must stay silent.
 
 ### Reproduce
-- `day1_draw.py --two-screen --voice [--guesser-screen N] [--guesser-size WxH]` (Windows Display settings -> Extend first).
+- `play.py --two-screen --voice [--guesser-screen N] [--guesser-size WxH]` (Windows Display settings -> Extend first).
 - `tests/test_guesser_view.py`, `tests/test_two_screen.py`, `tests/test_two_screen_app.py`.
+
+## WhatsApp call mode
+
+Extra after the two-screen mode: play with a friend over a WhatsApp video call. Status: implemented and unit-tested (`tests/test_call_mode.py`, `test_deck.py`, `test_loopback.py`, `test_screen_source.py`); tracking of a real call video was measured once (60 s); complete rounds over a real call are NOT verified yet.
+
+### Design
+- WhatsApp has no API. WhatsApp Desktop on Windows can screen-share one window in a video call, and the partner (for example on a Mac) installs nothing. So the interface to WhatsApp is: a shared game window, the laptop's audio output, and the screen pixels of her video tile.
+- No virtual camera, no virtual audio device: they are generally not accepted by WhatsApp Desktop. Windows 11 24H2+ lets the game and WhatsApp share the webcam, so the game's own camera use does not break the call.
+- Shared window "air-pictionary - share this window" (1280x720) = the guesser view (drawing over the drawer's video, timer, card number, scoreboard host / partner / AI).
+- Role A (you draw): webcam -> pipeline as usual; her voice is captured with WASAPI loopback (`soundcard`, pure Python) from the default output device and fed into the same VAD + Whisper queue as the mic. Random target.
+- Role B (she draws): her video tile is screen-captured with `mss` in its own thread (region picked once, `results/remote/region.json`, gitignored), mirrored by default (`--remote-mirror`), then the same MediaPipe, gesture and stroke code. You guess on the mic. The word comes from a seeded deck (`--deck SEED`, `airdraw/game/deck.py`): the screen shows only the card number, she reads the word on a sheet made once by `scripts/tools/make_cards.py` and sent to her; the host never opens it. Card numbers keep increasing across cycles; the sheet covers cycles x 30 cards (default 90), so a longer session would show a number the sheet does not list.
+- `r` swaps roles between rounds. `set_source()` in `airdraw/game/speech.py` switches mic <-> loopback without reloading the Whisper model.
+- DPI: `mss` makes the process per-monitor DPI aware (display at 150 %); this is done in call mode only so the other modes are unchanged.
+- Call-mode drawings go to `data/air_rounds` with meta source `call_remote` (or `call_local`): biased, not the test set.
+
+### Leak safety (role B)
+- While a round is playing, the host's screen never shows the target or the AI's guesses: the dashboard window is closed in role B, the shared window is built from public round info only (card number, timer, scores, drawing), and the AI stays hidden until it locks. Keys still work in the shared window. Same mechanism as the two-screen mode (`Game.public_round_info()`).
+- The host must not open the card sheet. That relies on discipline, not on code.
+
+### Table O: Tracking a real call video (`scripts/bench/bench_remote_tracking.py`, 487x279 region, mirror on, 58.7 s after a 30-frame warm-up)
+One run, one partner video, evening light. Latencies are median / p95 ms.
+
+| Metric | Value |
+|---|---|
+| Capture fps (published grabs) / content fps | 30.6 / 28.0 (280 of 1761 grabs repeated) |
+| Tracker loop fps | 29.8 (11 frames dropped by the newest-frame policy) |
+| Hand detected | 83.7 % of frames (1465/1750), includes frames with the hand out of view |
+| DRAW flicker per min, debounced / raw | 4.1 / 6.1 |
+| capture (waiting in read) | 3.0 / 11.9 |
+| grab (mss + BGRA->BGR, in the thread) | 9.2 / 11.7 |
+| hand_tracking | 19.1 / 22.4 |
+| gesture | 0.1 / 0.1 |
+| frame_total | 31.3 / 46.8 |
+
+Hand tracking costs the same as on the webcam (about 19 ms); the screen grab runs in its own thread.
+
+### Table P: Screen capture alone, synthetic (no hand, `results/remote/*_synthetic_*.md`, about 8.7 s each)
+
+| Region | Capture fps | grab median / p95 (ms) | capture median / p95 (ms) | frame_age median / p95 (ms) |
+|---|---|---|---|---|
+| 640x480 | 29.5 | 10.9 / 18.2 | 0.0 / 15.1 | 1.1 / 29.1 |
+| 1280x720 | 29.8 | 18.2 / 24.5 | 0.9 / 11.0 | 0.9 / 26.9 |
+
+Grab cost scales with the pixels, so a small region is cheaper. Short runs (n = 223-249), no tracker.
+
+### Voice source switching
+- `set_source` mic <-> loopback without reloading Whisper: 70-470 ms measured. Loopback has no mic noise floor (digital silence between words), so the noise floor is reset on a switch.
+
+### Open issues
+- Complete rounds over a real call are not verified; neither is the mirror orientation with her actual drawing (use `--remote-mirror off` if reversed).
+- VAD on real call audio: the energy VAD has an absolute `min_start_rms` of 0.006, so quiet call audio may not trigger it; raise the call volume. Not tuned.
+- The webcam delivered only about 10 fps in evening light during the smoke test (the Day 1b auto-exposure effect).
+- One unexplained stall in the first scripted run, not reproduced.
+- Table O is a single 60 s run with a small region; the 83.7 % counts frames where her hand was out of view, so it is not a detection recall.
+
+### Reproduce
+- `scripts/tools/make_cards.py --seed SEED`; `play.py --call --deck SEED [--role guess] [--select-region] [--remote-mirror on|off]`.
+- `scripts/bench/bench_remote_tracking.py` (writes `results/remote/`).
 
 ## What went wrong
 1. **Camera-limited pipeline**: the Day 1 capture bottleneck (~69 ms capture, camera delivering 10-14 fps) was auto exposure in low light, not serial capture or pixel format (see Day 1b conclusion).
@@ -691,3 +763,6 @@ Caveats to state with the result: one drawer, one guesser, a small number of rou
 19. **Day 6: FPS is camera-capped and lighting-dependent (15.6 fps on Day 3, 10.4 fps now),** so FPS cannot show our gains; busy ms per frame is the honest metric.
 20. **Day 6: live runs are not paired** (different drawings per run, 272-522 classifications), so the offline replay on identical prefixes is the controlled comparison and the live runs only confirm it.
 21. **Two-screen mode: the cost was not where the profile said.** The first guesser view doubled `busy` (~29 -> ~60 ms). The profile blamed a 10 ms numpy background fill and the strokes (cached view: 11.24 -> 0.25 ms), but after that `busy` was still 38 ms because Windows rescales the image on paint when the image size differs from the window client size, and that cost hid inside `cv2.waitKey` (10.7 vs 3.8 ms). Rendering at the window's real client size fixed it (`busy` 30.7). Lesson: measure the whole loop. These numbers are preliminary (no hand in view, dark camera at ~10 fps); the real second monitor was not tested.
+
+## 2026-11-10: Rule change
+Untimed, first correct guess wins, Humans vs AI team score (per-player counts stay in the logs). Earlier round logs (Day 3-5, 16 rounds + voice rounds) were 20 s timed; reproduce with `--round-seconds 20`. New `--players` rotates the drawer after every round; round CSVs gain `drawer`, `guesser`, `timed`.

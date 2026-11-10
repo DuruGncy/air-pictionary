@@ -8,11 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from airdraw.categories import read_categories  # noqa: E402
-from airdraw.game import IDLE, PLAYING, RESULT, Game, format_ai_history  # noqa: E402
+from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game, format_ai_history  # noqa: E402
 
 CATS = read_categories()
-INFO_KEYS = {"state", "target", "time_left", "duration", "result", "score_ai", "score_friend", "ai_locked"}
-PUBLIC_KEYS = {"state", "time_left", "duration", "timer_frac", "result", "score_ai", "score_friend", "ai_locked"}
+INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
+             "score_friend", "score_humans", "ai_locked"}
+PUBLIC_KEYS = {"state", "timed", "elapsed", "time_left", "duration", "timer_frac", "result", "score_ai",
+               "score_friend", "score_humans", "ai_locked", "card_no"}
 RESULT_EXTRA = {"target", "ai_label", "ai_history"}
 GUESS_KEYS = {"guesses", "last_guesses", "top3", "top1", "p", "probs", "p_top1", "ai_history", "history"}
 
@@ -156,6 +158,39 @@ def test_ai_win_sets_ai_label():
     assert g.rounds[-1]["ai_history"] == pub["ai_history"]
 
 
+def test_public_untimed_fields_and_leak_safety():
+    for target in CATS:
+        g = _game(duration_ms=0)
+        g.start(0, random.Random(0))
+        g.target = g.prev_target = target
+        for i, t in enumerate((0, 100, 30_000, 3_600_000)):
+            g.tick(t)
+            g.update(t + 1, [(target, 0.45), (CATS[(i + 1) % len(CATS)], 0.3)], 10 * (i + 1))
+            pub = g.public_round_info(t + 1)
+            assert pub["state"] == PLAYING and set(pub) == PUBLIC_KEYS, pub
+            assert pub["timed"] is False and pub["time_left"] is None and pub["duration"] is None
+            assert pub["timer_frac"] is None and abs(pub["elapsed"] - (t + 1) / 1000.0) < 1e-9
+            _assert_safe(pub, target)
+            assert not any(isinstance(v, float) and v in (0.45, 0.3) for _, v in _walk(pub))
+    g = _game(duration_ms=0)
+    pub = g.public_round_info(0)
+    assert pub["state"] == IDLE and set(pub) == PUBLIC_KEYS and pub["timer_frac"] is None
+    assert pub["elapsed"] == 0.0
+    tgt = g.start(1000, random.Random(0))
+    g.friend_guessed(8000)
+    pub = g.public_round_info(9000)
+    assert pub["state"] == RESULT and set(pub) == PUBLIC_KEYS | RESULT_EXTRA and pub["target"] == tgt
+    assert pub["elapsed"] == 7.0 and pub["score_humans"] == 1 == pub["score_friend"]
+    assert pub["time_left"] is None and pub["timer_frac"] is None
+
+
+def test_public_timed_extra_fields():
+    g = _game()
+    g.start(1000, random.Random(0))
+    pub = g.public_round_info(6000)
+    assert pub["timed"] is True and abs(pub["elapsed"] - 5.0) < 1e-9 and pub["score_humans"] == 0
+
+
 def test_existing_info_unchanged():
     g = _game()
     assert set(g.info(0)) == INFO_KEYS
@@ -172,7 +207,8 @@ def test_existing_info_unchanged():
                 "n_points_first_correct", "frac_points_first_correct", "n_points", "top3_final",
                 "top1_final", "p_top1_final", "n_classifications", "guess_history", "threshold",
                 "lock_frames"}
-    assert set(rec) == old_keys | {"ai_history"}
+    assert set(rec) == old_keys | {"ai_history", "card_no", "timed"}  # card_no: --call, None without a deck
+    assert rec["card_no"] is None
 
 
 def main():

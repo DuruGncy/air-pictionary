@@ -1,10 +1,10 @@
-"""Plain-assert tests for eval_early.py (prefixes and per-drawing metrics). Run: .venv\\Scripts\\python.exe tests\\test_early.py"""
+"""Plain-assert tests for scripts/eval/eval_early.py (prefixes and per-drawing metrics). Run: .venv\\Scripts\\python.exe tests\\test_early.py"""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from eval_early import (binom_two_sided, f_first, f_stable, first_true, k_for_fraction,  # noqa: E402
-                        k_for_time, n_points, prefix_by_points, prefix_strokes)
+from scripts.eval.eval_early import (binom_two_sided, f_first, f_stable, first_true, k_for_fraction,  # noqa: E402
+                                     k_for_time, n_points, prefix_by_points, prefix_strokes)
 
 # 3 strokes: 4 + 3 + 3 = 10 points, with t rows (pen-up pause between strokes)
 D = [[[0, 1, 2, 3], [0, 0, 0, 0], [0, 100, 200, 300]],

@@ -4,6 +4,7 @@ models/
 data/quickdraw/
 *.pyc
 data/stt_bench/
-results/*_cache_*.npz
+results/**/cache_*.npz
 recordings/
-data/
+/data/
+results/remote/region.json

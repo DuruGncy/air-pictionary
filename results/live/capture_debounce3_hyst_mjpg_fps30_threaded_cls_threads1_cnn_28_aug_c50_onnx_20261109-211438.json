@@ -1,0 +1,35 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_threads1_cnn_28_aug_c50_onnx_20261109-211438",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 12.230089892809435,
+  "camera_fps": 15.626281850010104,
+  "delivered": 17885,
+  "consumed": 17770,
+  "dropped": 116,
+  "dropped_pct": 0.6485519400648552,
+  "duplicates": 0,
+  "camera_reopen": {
+    "mode": "off",
+    "min_fps": 3.0,
+    "window_s": 2.0,
+    "backoff_s": 5.0,
+    "max_backoff_s": 30.0,
+    "count": 0,
+    "events": []
+  }
+}

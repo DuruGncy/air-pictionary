@@ -1,4 +1,4 @@
-"""Plain-assert tests for the --two-screen helpers in day1_draw.py (no camera, no windows).
+"""Plain-assert tests for the --two-screen helpers in play.py (no camera, no windows).
 
 Run: .venv\\Scripts\\python.exe tests\\test_two_screen_app.py (or pytest).
 """
@@ -13,10 +13,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from airdraw.categories import read_categories  # noqa: E402
-from airdraw.game import Game  # noqa: E402
-from airdraw.ui import render_guesser_view  # noqa: E402
-from day1_draw import (GUESSER_VOICE_KEYS, ROUND_CSV_COLS, VOICE_CSV_COLS, _csv_cell,  # noqa: E402
-                       guesser_voice, parse_size, side_by_side, write_voice_rounds)
+from airdraw.game.rounds import Game  # noqa: E402
+from airdraw.game.turns import Turns  # noqa: E402
+from airdraw.tracking.drawing import Drawing  # noqa: E402
+from airdraw.ui.dashboard import GuesserView, render_guesser_view  # noqa: E402
+from play import (CALL_EXTRA_COLS, GUESSER_VOICE_KEYS, ROUND_CSV_COLS, VOICE_CSV_COLS, _csv_cell,  # noqa: E402
+                  guesser_voice, parse_size, shared_view_args, side_by_side, team_scoreboard,
+                  write_voice_rounds)
 
 CATS = read_categories()
 
@@ -78,8 +81,70 @@ def test_parse_size():
         raise AssertionError(bad)
 
 
+def _untimed_game():
+    g = Game(CATS, threshold=0.5, lock_frames=3)  # default: untimed
+    g.start(0.0, random.Random(2))
+    return g
+
+
+def test_csv_columns_appended_in_order():
+    old = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms", "frac_points_first_correct",
+           "n_points", "top1_final", "p_top1_final", "ai_history"]
+    assert ROUND_CSV_COLS == old + ["drawer", "guesser", "timed"], ROUND_CSV_COLS
+    assert VOICE_CSV_COLS[:len(ROUND_CSV_COLS)] == ROUND_CSV_COLS
+    # call mode: drawer / guesser are not appended twice
+    assert CALL_EXTRA_COLS == ["role", "card_no", "auto"]
+    cols = VOICE_CSV_COLS + CALL_EXTRA_COLS
+    assert len(cols) == len(set(cols))
+
+
+def test_untimed_two_screen_scoreboard_and_render():
+    g, turns = _untimed_game(), Turns(["Anna", "Ben"])
+    assert team_scoreboard(None, turns) is None and team_scoreboard(g, None) is None
+    g.update(1000.0, [(g.target, 0.3)], 10)
+    d = Drawing()
+    d.pen_down(((0, 0, 255), 4))
+    for i in range(5):
+        d.add_point(100 + 10 * i, 100, 1000.0 + i)
+    a = shared_view_args(g, d, None, 4000.0, turns=turns)
+    sb = a["scoreboard"]
+    assert sb == dict(entries=[("Humans", 0), ("AI", 0)], speaker="Ben"), sb
+    assert a["public_info"]["timed"] is False and a["public_info"]["time_left"] is None
+    assert g.target not in repr(sb) and "target" not in a["public_info"]
+    assert a["countdown"] is None and a["keys"] is None
+    img = render_guesser_view(**a, size=(640, 360), frame_size=(640, 480))
+    assert img.shape == (360, 640, 3)
+    img2 = GuesserView().render(**a, size=(640, 360), frame_size=(640, 480))
+    assert np.array_equal(img, img2)
+    g.friend_guessed(5000.0)  # humans score; the RESULT view renders too
+    a = shared_view_args(g, d, None, 5100.0, turns=turns)
+    assert a["scoreboard"]["entries"] == [("Humans", 1), ("AI", 0)]
+    assert render_guesser_view(**a, size=(640, 360), frame_size=(640, 480)).shape == (360, 640, 3)
+    # no turns (e.g. tests / --no-classifier): no scoreboard, as before
+    assert shared_view_args(g, d, None, 5100.0)["scoreboard"] is None
+
+
+def test_csv_drawer_guesser_timed():
+    g, turns = _untimed_game(), Turns(["Anna", "Ben"])
+    g.skip(3000.0)
+    for r in g.pop_finished():  # what flush_rounds does in local / two-screen mode
+        r.update(drawer=turns.drawer, guesser=turns.guesser)
+    turns.advance()
+    g.start(4000.0, random.Random(3))
+    g.friend_guessed(9000.0)
+    for r in g.pop_finished():
+        r.update(drawer=turns.drawer, guesser=turns.guesser)
+    rows = [[_csv_cell(r, c) for c in ROUND_CSV_COLS] for r in g.rounds]
+    i = ROUND_CSV_COLS.index
+    assert [(row[i("outcome")], row[i("drawer")], row[i("guesser")], row[i("timed")]) for row in rows] == [
+        ("skipped", "Anna", "Ben", "false"), ("friend", "Ben", "Anna", "false")], rows
+    timed = _playing_game()
+    timed.tick(20000.0)
+    assert _csv_cell(timed.rounds[-1], "timed") == "true" and _csv_cell(timed.rounds[-1], "drawer") == ""
+
+
 def test_csv_ai_history_column():
-    assert ROUND_CSV_COLS[-1] == "ai_history" and "ai_history" in VOICE_CSV_COLS
+    assert "ai_history" in ROUND_CSV_COLS and "ai_history" in VOICE_CSV_COLS
     g = _playing_game()
     other = next(c for c in CATS if c != g.target)
     g.update(1200.0, [(other, 0.4)], 5)

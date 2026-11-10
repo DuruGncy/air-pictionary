@@ -1,4 +1,4 @@
-"""Plain-assert tests for the energy VAD and WAV helpers in airdraw/speech.py (no mic, no model).
+"""Plain-assert tests for the energy VAD and WAV helpers in airdraw/game/speech.py (no mic, no model).
 Run: .venv\\Scripts\\python.exe tests\\test_vad.py (or pytest)."""
 import sys
 import tempfile
@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from airdraw.speech import FRAME, SR, EnergyVAD, read_wav, resample, write_wav  # noqa: E402
+from airdraw.game.speech import FRAME, SR, EnergyVAD, read_wav, resample, write_wav  # noqa: E402
 
 
 def _signal(parts, seed=0):

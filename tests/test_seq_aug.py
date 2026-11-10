@@ -1,5 +1,5 @@
-"""Tests for the augmented stroke-sequence dataset (airdraw.augment.AugmentedSeqBatches) and the GRU
-training batch sampler (train_rnn.BucketBatchSampler).
+"""Tests for the augmented stroke-sequence dataset (airdraw.ml.augment.AugmentedSeqBatches) and the GRU
+training batch sampler (scripts/train/train_rnn.BucketBatchSampler).
 
 Run: .venv\\Scripts\\python.exe tests\\test_seq_aug.py (or pytest).
 """
@@ -11,9 +11,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from airdraw.augment import AugmentConfig, AugmentedSeqBatches, StrokeStore  # noqa: E402
-from airdraw.seq import N_FEATURES, encode  # noqa: E402
-from airdraw.strokes import simplify_like_quickdraw  # noqa: E402
+from airdraw.ml.augment import AugmentConfig, AugmentedSeqBatches, StrokeStore  # noqa: E402
+from airdraw.ml.seq import N_FEATURES, encode  # noqa: E402
+from airdraw.ml.strokes import simplify_like_quickdraw  # noqa: E402
 
 CFG = AugmentConfig.from_json(ROOT / "configs" / "augment.json")
 
@@ -109,7 +109,7 @@ def test_worker_independent():
 
 
 def test_sampler_matches_clean_batches():
-    from train_rnn import BucketBatchSampler, bucket_batches
+    from scripts.train.train_rnn import BucketBatchSampler, bucket_batches
     lens = np.random.default_rng(0).integers(1, 100, 3000)
     g1, g2 = torch.Generator().manual_seed(0), torch.Generator().manual_seed(0)
     s = BucketBatchSampler(lens, 64, g1)

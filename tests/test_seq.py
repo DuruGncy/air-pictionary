@@ -1,4 +1,4 @@
-"""Tests for airdraw/seq.py, DoodleGRU causality and load_model / LiveClassifier dispatch.
+"""Tests for airdraw/ml/seq.py, DoodleGRU causality and load_model / LiveClassifier dispatch.
 
 Run: .venv\\Scripts\\python.exe tests\\test_seq.py (or pytest).
 """
@@ -11,8 +11,8 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from airdraw.models import DoodleCNN, DoodleGRU, load_cnn, load_model  # noqa: E402
-from airdraw.seq import MAX_LEN, N_FEATURES, SEQ_CONFIG, decode, encode  # noqa: E402
+from airdraw.ml.models import DoodleCNN, DoodleGRU, load_cnn, load_model  # noqa: E402
+from airdraw.ml.seq import MAX_LEN, N_FEATURES, SEQ_CONFIG, decode, encode  # noqa: E402
 
 DRAWING = [[[0, 10, 20, 30], [0, 5, 0, 5]],  # 4 points
            [[100], [200]],                     # single-point stroke
@@ -119,7 +119,7 @@ def test_load_model_dispatch():
         m2, _, size = load_cnn(pc)  # old API unchanged
         assert isinstance(m2, DoodleCNN) and size == 28
 
-        from airdraw.classifier import LiveClassifier, load_classifier
+        from airdraw.ml.classifier import LiveClassifier, load_classifier
         from airdraw.metrics import StageTimer
         timer = StageTimer()
         live = load_classifier(pg, k=3, timer=timer)
@@ -128,7 +128,7 @@ def test_load_model_dispatch():
         got = live.classify(raw)
         assert len(got) == 3 and abs(live.last_probs.sum() - 1) < 1e-5
         assert len(timer.samples["preprocess"]) == 1 and len(timer.samples["cnn"]) == 1
-        from airdraw.strokes import prepare  # independent offline path: prepare("air") -> encode -> softmax
+        from airdraw.ml.strokes import prepare  # independent offline path: prepare("air") -> encode -> softmax
         with torch.no_grad():
             want = torch.softmax(g(torch.from_numpy(encode(prepare(raw, "air")))[None]), 1)[0].numpy()
         assert np.allclose(live.last_probs, want, atol=1e-6)

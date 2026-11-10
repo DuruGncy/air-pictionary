@@ -1,4 +1,4 @@
-"""Tests for airdraw/classifier.py (skipped if models/cnn_28.pt is missing).
+"""Tests for airdraw/ml/classifier.py (skipped if models/cnn_28.pt is missing).
 
 Run: .venv\\Scripts\\python.exe tests\\test_classifier.py (or pytest).
 The live path must equal an independent offline computation written out step by step here, so a
@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from airdraw.strokes import load_ndjson, prepare, rasterize  # noqa: E402
+from airdraw.ml.strokes import load_ndjson, prepare, rasterize  # noqa: E402
 
 MODEL = ROOT / "models" / "cnn_28.pt"
 AIR = sorted((ROOT / "data" / "air").glob("*.ndjson"))
@@ -37,9 +37,9 @@ def test_matches_offline_computation():
     if rec is None:
         return _skip("no data/air/*.ndjson")
     import torch
-    from airdraw.classifier import LiveClassifier
+    from airdraw.ml.classifier import LiveClassifier
     from airdraw.metrics import StageTimer
-    from airdraw.models import load_cnn
+    from airdraw.ml.models import load_cnn
 
     timer = StageTimer()
     live = LiveClassifier(MODEL, k=3, timer=timer)
@@ -65,7 +65,7 @@ def test_matches_offline_computation():
 def test_empty_and_degenerate():
     if not MODEL.exists():
         return _skip(f"{MODEL} missing")
-    from airdraw.classifier import LiveClassifier
+    from airdraw.ml.classifier import LiveClassifier
 
     live = LiveClassifier(MODEL)
     assert live.classify([]) == []

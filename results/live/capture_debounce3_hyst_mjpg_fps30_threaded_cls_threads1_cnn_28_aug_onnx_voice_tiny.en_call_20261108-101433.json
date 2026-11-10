@@ -1,0 +1,123 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_threads1_cnn_28_aug_onnx_voice_tiny.en_call_20261108-101433",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 16.211466399901322,
+  "camera_fps": 15.646318111032626,
+  "delivered": 885,
+  "consumed": 862,
+  "dropped": 21,
+  "dropped_pct": 2.378255945639864,
+  "duplicates": 0,
+  "camera_reopen": {
+    "mode": "auto",
+    "min_fps": 3.0,
+    "window_s": 2.0,
+    "backoff_s": 5.0,
+    "max_backoff_s": 30.0,
+    "count": 3,
+    "events": [
+      {
+        "n": 1,
+        "t_s": 3.07,
+        "reason": "auto",
+        "fps_before": 0.0,
+        "black_frac_before": 1.0,
+        "open_ms": 3036.5,
+        "ok": true,
+        "error": null,
+        "fps_after": 0.0,
+        "reported": {
+          "backend": "DSHOW",
+          "fourcc": "YUY2",
+          "width": 640,
+          "height": 480,
+          "fps": 30.00003000003,
+          "auto_exposure": -1.0,
+          "exposure": -6.0
+        },
+        "next_auto_reopen_after_s": 5.0
+      },
+      {
+        "n": 2,
+        "t_s": 11.14,
+        "reason": "auto",
+        "fps_before": 0.0,
+        "black_frac_before": 1.0,
+        "open_ms": 3026.8,
+        "ok": true,
+        "error": null,
+        "fps_after": 0.0,
+        "reported": {
+          "backend": "DSHOW",
+          "fourcc": "YUY2",
+          "width": 640,
+          "height": 480,
+          "fps": 30.00003000003,
+          "auto_exposure": -1.0,
+          "exposure": -6.0
+        },
+        "next_auto_reopen_after_s": 10.0
+      },
+      {
+        "n": 3,
+        "t_s": 24.21,
+        "reason": "auto",
+        "fps_before": 0.0,
+        "black_frac_before": 1.0,
+        "open_ms": 4821.8,
+        "ok": true,
+        "error": null,
+        "fps_after": 16.5,
+        "reported": {
+          "backend": "DSHOW",
+          "fourcc": "YUY2",
+          "width": 640,
+          "height": 480,
+          "fps": 30.00003000003,
+          "auto_exposure": -1.0,
+          "exposure": -6.0
+        },
+        "next_auto_reopen_after_s": 20.0
+      }
+    ]
+  },
+  "call": {
+    "final_role": "draw",
+    "role_swaps": 0,
+    "scores": {
+      "you": 0,
+      "partner": 0,
+      "ai": 0
+    },
+    "region": [
+      2020,
+      46,
+      487,
+      279
+    ],
+    "remote_mirror": "on",
+    "screen_last_stint": null,
+    "auto_next_s": 5.0,
+    "auto_rounds": 0,
+    "auto_swaps": 0,
+    "pauses": 0,
+    "auto_fallbacks": 0,
+    "paused_at_end": false,
+    "show_keys_at_end": true
+  }
+}

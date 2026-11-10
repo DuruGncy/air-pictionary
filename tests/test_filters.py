@@ -1,4 +1,4 @@
-"""Plain-assert tests for the offline filters in airdraw/filters.py.
+"""Plain-assert tests for the offline filters in airdraw/tracking/filters.py.
 
 Run: .venv\\Scripts\\python.exe tests\\test_filters.py
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from airdraw.filters import OneEuroFilter, gaussian_smooth, smooth_strokes  # noqa: E402
+from airdraw.tracking.filters import OneEuroFilter, gaussian_smooth, smooth_strokes  # noqa: E402
 
 rng = np.random.default_rng(0)
 

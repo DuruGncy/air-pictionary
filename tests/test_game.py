@@ -1,13 +1,14 @@
-"""Plain-assert tests for airdraw/game.py. Run: .venv\\Scripts\\python.exe tests\\test_game.py (or pytest)."""
+"""Plain-assert tests for airdraw/game/rounds.py. Run: .venv\\Scripts\\python.exe tests\\test_game.py (or pytest)."""
 import random
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from airdraw.game import IDLE, PLAYING, RESULT, Game  # noqa: E402
+from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game  # noqa: E402
 
 NAMES = ["cat", "dog", "sun", "house"]
-INFO_KEYS = {"state", "target", "time_left", "duration", "result", "score_ai", "score_friend", "ai_locked"}
+INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
+             "score_friend", "score_humans", "ai_locked"}
 
 
 def _game(**kw):
@@ -161,6 +162,70 @@ def test_new_round_resets_state():
     i = g.info(1000)
     assert i["state"] == "playing" and i["result"] is None and not i["ai_locked"] and i["time_left"] == 20.0
     assert g.streak == 0 and g.history == [] and g.t_first_correct_ms is None
+
+
+def _untimed(**kw):
+    g = Game(NAMES, **{"threshold": 0.5, "lock_frames": 3, "result_show_ms": 3000, **kw})
+    g.start(0, random.Random(0))
+    return g
+
+
+def test_default_is_untimed():
+    assert not Game(NAMES).timed and Game(NAMES).duration_ms == 0
+    assert not Game(NAMES, duration_ms=-5).timed and Game(NAMES, duration_ms=20000).timed
+
+
+def test_untimed_never_times_out():
+    g = _untimed()
+    for t in (19_999, 20_000, 60_000, 3_600_000, 10 * 3_600_000):
+        g.tick(t)
+        assert g.state == PLAYING and g.result is None
+    i = g.info(3_600_000)
+    assert i["timed"] is False and i["time_left"] is None and i["duration"] is None
+    assert abs(i["elapsed"] - 3600.0) < 1e-9
+    assert g.rounds == []
+
+
+def test_untimed_ends_by_lock_friend_skip():
+    g = _untimed()
+    for t in (100_000, 100_100, 100_200):
+        g.update(t, _hit(g), 10)
+    assert g.state == RESULT and g.result == "ai" and g.score_ai == 1
+    assert g.rounds[-1]["timed"] is False and g.rounds[-1]["duration_ms"] == 100_200
+    g.start(200_000, random.Random(1))
+    assert g.friend_guessed(500_000) and g.result == "friend" and g.score_friend == 1
+    assert g.info(500_001)["score_humans"] == 1 == g.info(500_001)["score_friend"]
+    g.start(600_000, random.Random(2))
+    assert g.skip(700_000) and g.result == "skipped" and g.score_ai == 1 and g.score_friend == 1
+    assert [r["outcome"] for r in g.rounds] == ["ai", "friend", "skipped"]
+    assert all(r["timed"] is False for r in g.rounds)
+
+
+def test_untimed_elapsed_and_result_show():
+    g = _untimed(result_show_ms=3000)
+    assert abs(g.info(1500)["elapsed"] - 1.5) < 1e-9
+    assert abs(g.info(9000)["elapsed"] - 9.0) < 1e-9
+    g.friend_guessed(10_000)
+    for t in (10_000, 11_000, 12_999):
+        g.tick(t)
+        i = g.info(t)
+        assert i["state"] == "result" and abs(i["elapsed"] - 10.0) < 1e-9  # frozen
+        assert i["time_left"] is None and i["duration"] is None and i["timed"] is False
+    g.tick(13_000)
+    i = g.info(14_000)
+    assert i["state"] == "idle" and i["elapsed"] == 0.0 and i["time_left"] is None
+    assert Game(NAMES).info(5)["elapsed"] == 0.0
+
+
+def test_timed_info_extra_keys():
+    g = _game()
+    i = g.info(5000)
+    assert set(i) == INFO_KEYS and i["timed"] is True and abs(i["elapsed"] - 5.0) < 1e-9
+    assert abs(i["time_left"] - 15.0) < 1e-9 and i["duration"] == 20.0
+    g.tick(20_500)
+    i = g.info(21_000)
+    assert i["result"] == "time_up" and i["elapsed"] == 20.0 and i["time_left"] == 0.0
+    assert g.rounds[-1]["timed"] is True
 
 
 if __name__ == "__main__":

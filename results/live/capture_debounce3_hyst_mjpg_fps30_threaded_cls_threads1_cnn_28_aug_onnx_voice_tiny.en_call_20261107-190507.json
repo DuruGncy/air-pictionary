@@ -1,0 +1,43 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_threads1_cnn_28_aug_onnx_voice_tiny.en_call_20261107-190507",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": null,
+  "camera_fps": 0.9994126951370312,
+  "delivered": 17,
+  "consumed": 17,
+  "dropped": 0,
+  "dropped_pct": 0.0,
+  "duplicates": 0,
+  "call": {
+    "final_role": "draw",
+    "role_swaps": 0,
+    "scores": {
+      "you": 0,
+      "partner": 0,
+      "ai": 0
+    },
+    "region": [
+      2020,
+      46,
+      487,
+      279
+    ],
+    "remote_mirror": "on",
+    "screen_last_stint": null
+  }
+}

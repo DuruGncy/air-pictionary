@@ -1,5 +1,5 @@
 {
-  "_comment": "Day 4 air-style augmentation (airdraw/augment.py). Units: 0..255 drawing units; [lo, hi] ranges sampled per drawing; p_* are probabilities. Values were set from the dev-set statistics in results/day4_air_stats.md (data/air_rounds), not from the test set. scale_range is a single range shared by x and y (drawn independently), so the air aspect-ratio shift (wider) is not modelled separately.",
+  "_comment": "Day 4 air-style augmentation (airdraw/ml/augment.py). Units: 0..255 drawing units; [lo, hi] ranges sampled per drawing; p_* are probabilities. Values were set from the dev-set statistics in results/air_eval/air_stats.md (data/air_rounds), not from the test set. scale_range is a single range shared by x and y (drawn independently), so the air aspect-ratio shift (wider) is not modelled separately.",
   "p_affine": 0.8,
   "rotate_deg": 10.0,
   "scale_range": [
