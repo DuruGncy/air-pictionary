@@ -18,8 +18,9 @@ Rounds:    n = new round (random target, clears the drawing)   y = friend guesse
            are transcribed locally (faster-whisper) and matched to a category (airdraw/game/matching.py).
            The target wins the round for the friend; a wrong category is shown in orange.
            `y` stays as a manual fallback.
-           The AI wins when the target is its top-1 guess with p >= --threshold for
-           --lock-frames consecutive classifications. Finished rounds (not skipped) are saved to
+           The AI says a word (any label) once it is its top-1 guess with p >= --threshold
+           (default 0.95) for --lock-frames consecutive classifications, each word at most once
+           per round; saying the target wins the round. Finished rounds (not skipped) are saved to
            --rounds-out, never to data/air (the frozen test set).
 Two screens (--two-screen): the drawer keeps this window (camera, word, timer); a second window
            "Guesser" (fullscreen on the second monitor if there is one, --guesser-screen N to pick
@@ -58,6 +59,17 @@ Call mode (--call): play over a WhatsApp video call on ONE laptop. A normal wind
            every 5 s, backing off to 30 s while it stays bad; `w` reopens it by hand. Only the webcam
            (role draw) is watched, never the screen region of role guess. Reopens (time, reason,
            fps before/after) are logged under camera_reopen in results/live/capture_*.json.
+Game UI (--ui game, the default): every mode shows the HUMANS vs AI game window (airdraw/ui/game_view.py)
+           instead of the dashboard: local = one game window, --two-screen = the guesser window + the same
+           view on the laptop, --call = the shared window. The drawer also gets a small PRIVATE window
+           "your word (private)" (never share it; none in call role guess). Matches: title -> n -> 3-2-1
+           intro (--intro-seconds) -> round -> result -> ... first to --first-to points (0 = endless) ->
+           match end -> n = next match. x during the intro cancels it; n during it starts at once. In a
+           call the auto-flow countdown leads to the next intro and stops at the match end. The
+           engineering dashboard opens with --debug or key d (never in call role guess); its sliders still
+           drive the gestures while hidden. Sounds (--sound on|off) mute the voice listener while they
+           play. --ui classic = the Day 1-7 windows exactly (latency before/after reference). Logs of the
+           game UI are tagged _game; the capture JSON gets ui, sounds, ducking and the match summaries.
 Gesture eval (ground truth while you hold a pose):
            1 = draw  2 = hover  3 = palm  4 = no hand  0 = stop labelling
 
@@ -112,7 +124,10 @@ import numpy as np
 
 from airdraw.categories import DEFAULT_PATH as DEFAULT_CATEGORIES, read_categories
 from airdraw.game.call import DRAW, GUESS, CallSession
-from airdraw.game.rounds import PLAYING, Game, format_ai_history
+from airdraw.game.match import Match
+from airdraw.game.rounds import IDLE, PLAYING, Game, format_ai_history, format_ai_said
+from airdraw.game.session_ui import (LOCAL, GameFlow, GuesserTile, SoundCues, call_names, human_entry,
+                                     human_said_view, place_word_window, tile_source)
 from airdraw.game.turns import Turns
 from airdraw.metrics import StageTimer
 from airdraw.paths import RESULTS, RESULTS_GESTURES, RESULTS_LIVE
@@ -126,6 +141,11 @@ from airdraw.ui.dashboard import STATE_COLORS, Dashboard, GuesserView, render_gu
 from airdraw.ui.recorder import Recorder
 
 WINDOW = "Air Pictionary"
+DEBUG_WINDOW = "Air Pictionary - debug"  # --ui game: the engineering dashboard (--debug / key d)
+WORD_WINDOW = "your word (private)"      # --ui game: the drawer's private word card (never share it)
+WORD_SIZE = (420, 180)
+GAME_SIZE = (1280, 720)                  # --ui game: local game window (follows user resizes)
+LAPTOP_GAME_SIZE = (960, 540)            # --ui game --two-screen: the drawer's copy of the guesser's view
 GUESSER_WINDOW = "Guesser"
 SHARE_WINDOW = "air-pictionary - share this window"  # --call: the window to share in the video call
 SHARE_SIZE = (1280, 720)  # --call default shared-window size (physical px: the process is DPI aware)
@@ -146,6 +166,7 @@ KEY_ACTIONS = {
     ord("1"): "gt:draw", ord("2"): "gt:hover", ord("3"): "gt:palm", ord("4"): "gt:none",
     ord("n"): "round:new", ord("y"): "round:friend", ord("x"): "round:skip",
     ord("r"): "call:swap", ord("w"): "camera:reopen", ord("p"): "call:pause", ord("h"): "call:keys",
+    ord("d"): "ui:debug",  # --ui game: show / hide the engineering dashboard (ignored in --ui classic)
 }
 # --call key bar at the bottom of the shared window (`h` hides it): ONE table, checked against KEY_ACTIONS
 # below so the bar never drifts from the real bindings. (key, action, label, roles it is listed in).
@@ -162,6 +183,21 @@ KEY_BAR = (
     ("q", "quit", "quit", (DRAW, GUESS)),
 )
 assert all(KEY_ACTIONS.get(ord(k)) == a for k, a, _, _ in KEY_BAR), "KEY_BAR out of sync with KEY_ACTIONS"
+# --ui game key bar (strip under the stage, title / match-end scenes); same format, plus the role LOCAL
+# (local / --two-screen play, `h` hides it there too). KEY_BAR above stays the --ui classic bar.
+GAME_KEY_BAR = (
+    ("n", "round:new", "next round", (DRAW, GUESS, LOCAL)),  # intro: start now; countdown: swap + go
+    ("x", "round:skip", "skip", (DRAW, GUESS, LOCAL)),       # intro: cancel it
+    ("y", "round:friend", "guessed it", (DRAW, GUESS, LOCAL)),
+    ("r", "call:swap", "swap roles", (DRAW, GUESS)),
+    ("p", "call:pause", "pause", (DRAW, GUESS)),
+    ("u", "undo", "undo", (DRAW, LOCAL)),
+    ("c", "clear", "clear", (DRAW, LOCAL)),
+    ("w", "camera:reopen", "camera", (DRAW,)),
+    ("h", "call:keys", "hide keys", (DRAW, GUESS, LOCAL)),
+    ("q", "quit", "quit", (DRAW, GUESS, LOCAL)),
+)
+assert all(KEY_ACTIONS.get(ord(k)) == a for k, a, _, _ in GAME_KEY_BAR), "GAME_KEY_BAR out of sync with KEY_ACTIONS"
 # Webcam reopen (--camera-reopen auto, `w`): see airdraw/tracking/camera.py FpsWatchdog.
 REOPEN_MIN_FPS = 3.0      # usable (non-black) frames per second below which the webcam is reopened
 REOPEN_WINDOW_S = 2.0     # ... measured over this sliding window
@@ -170,7 +206,7 @@ REOPEN_MAX_BACKOFF_S = 30.0  # ... up to once per 30 s
 MESSAGE_MS = 3000  # how long a status message stays on screen
 ROUND_CSV_COLS = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms",
                   "frac_points_first_correct", "n_points", "top1_final", "p_top1_final", "ai_history",
-                  "drawer", "guesser", "timed"]
+                  "drawer", "guesser", "timed", "threshold", "lock_frames", "ai_said"]
 # Day 5 (voice): the Day 3 columns plus the friend's side. Times are on the round clock (ms).
 # t_friend_correct_ms = end of the correct utterance (when the friend finished saying it);
 # t_friend_recognized_ms = when STT + matching delivered it (when the game could react).
@@ -197,6 +233,8 @@ def _csv_cell(r, c):
     v = r.get(c)
     if c == "ai_history":
         return format_ai_history(v)
+    if c == "ai_said":
+        return format_ai_said(v)
     if isinstance(v, bool):
         return "true" if v else "false"
     return "" if v is None else (f"{v:.4f}" if isinstance(v, float) else v)
@@ -217,9 +255,11 @@ def guesser_voice(voice_ui, game):
     return v
 
 
-def key_bar(role, auto=True) -> list[str]:
-    """The --call key bar for a role, from KEY_BAR ("n: new round", ...). `p` only with the auto-flow."""
-    return [f"{k}: {label}" for k, a, label, roles in KEY_BAR if role in roles and (auto or a != "call:pause")]
+def key_bar(role, auto=True, ui="classic") -> list[str]:
+    """The key bar for a role ("n: new round", ...): --ui classic from KEY_BAR (call mode only), --ui game
+    from GAME_KEY_BAR (roles DRAW / GUESS in a call, LOCAL otherwise). `p` only with the auto-flow."""
+    table = GAME_KEY_BAR if ui == "game" else KEY_BAR
+    return [f"{k}: {label}" for k, a, label, roles in table if role in roles and (auto or a != "call:pause")]
 
 
 def shared_view_args(game, drawing, voice_ui, now_ms, call=None, turns=None) -> dict:
@@ -237,6 +277,64 @@ def shared_view_args(game, drawing, voice_ui, now_ms, call=None, turns=None) -> 
                 scoreboard=call.scoreboard() if call is not None else team_scoreboard(game, turns),
                 countdown=call.countdown(now_ms) if call is not None else None,
                 keys=key_bar(call.role, call.auto) if call is not None and call.show_keys else None)
+
+
+# The ONLY keys game_view_args returns (GameView.render keyword arguments besides size / frame / camera /
+# guesser_cam / now_ms). Pinned by tests/test_call_mode.py.
+GAME_VIEW_KEYS = ("strokes", "public_info", "voice_ui", "human_said", "match", "people", "countdown", "keys",
+                  "say_threshold")
+
+
+def game_view_args(game, match, drawing, voice_ui, human_log, now_ms, call=None, turns=None,
+                   show_keys=True) -> dict:
+    """The ONLY inputs the game window (GameView) may get, in every mode (it is the shared window).
+
+    Strokes; Game.public_round_info (no target / AI guesses while PLAYING) as a COPY whose score fields are
+    the MATCH scores (session totals stay in the logs); Match.public (finished rounds only); the whitelisted
+    voice fields (guesser_voice); human_said (human_said_view: correct entries never while PLAYING); the
+    display names; the call countdown (seconds, next drawer, paused); the static key bar; the AI's say
+    threshold (a constant). Never game.info(), game.target, the deck, classifier guesses or probabilities."""
+    pub = game.public_round_info(now_ms) if game is not None else None
+    mpub = match.public(now_ms) if match is not None else None
+    if pub is not None and mpub is not None:
+        pub = dict(pub, score_humans=mpub["score_humans"], score_friend=mpub["score_humans"],
+                   score_ai=mpub["score_ai"])
+    if call is not None:
+        drawer, guesser = call_names(call)
+        role, auto, keys_on = call.role, call.auto, call.show_keys
+    else:
+        drawer, guesser = (turns.drawer, turns.guesser) if turns is not None else (None, None)
+        role, auto, keys_on = LOCAL, False, show_keys
+    return dict(strokes=drawing.display_strokes(), public_info=pub, voice_ui=guesser_voice(voice_ui, game),
+                human_said=human_said_view(human_log, game.state if game is not None else None),
+                match=mpub, people=dict(drawer=drawer, guesser=guesser),
+                # decided match: no "next round in N" (the match-end screen follows by itself)
+                countdown=call.countdown(now_ms) if call is not None and not (match and match.decided) else None,
+                keys=key_bar(role, auto, ui="game") if keys_on else None,
+                say_threshold=game.threshold if game is not None else None)
+
+
+def fit_frame(img, w, h):
+    """img as a w x h frame: as is if it already has that size, else letterboxed (fixed record size)."""
+    return img if img.shape[1] == w and img.shape[0] == h else letterbox(img, w, h)
+
+
+def play_sounds(player, names, voice=None, counts=None) -> float:
+    """Play each cue (SoundPlayer.play: async, priority rule) and duck the voice listener for what really
+    started, so loopback / the mic do not hear our own beeps. counts[name] += 1 per sound started.
+    player None (--sound off) plays nothing and ducks nothing. Returns the total ducked duration (ms)."""
+    total = 0.0
+    if player is None:
+        return total
+    for name in names:
+        dur = player.play(name)
+        if dur > 0:
+            if counts is not None:
+                counts[name] = counts.get(name, 0) + 1
+            if voice is not None:
+                voice.duck(dur)
+                total += dur
+    return total
 
 
 def dashboard_visible(call) -> bool:
@@ -402,10 +500,12 @@ def main():
     ap.add_argument("--model", type=Path, default=Path("models/cnn_28_aug.pt"),
                     help="CNN checkpoint (default: Day 4 augmented model; Day 2 baseline is models/cnn_28.pt)")
     ap.add_argument("--no-classifier", action="store_true", help="no live guesses and no rounds")
-    ap.add_argument("--threshold", type=float, default=0.5,
-                    help="AI wins when the target is its top-1 guess with p >= this ...")
+    ap.add_argument("--threshold", type=float, default=0.95,
+                    help="the AI says a word (any label) once it is its top-1 guess with p >= this "
+                         "(default 0.95; Day 3-7 logs used 0.5) ...")
     ap.add_argument("--lock-frames", type=int, default=3,
-                    help="... for this many consecutive classifications")
+                    help="... for this many consecutive classifications; saying the target wins the "
+                         "round, a wrong word is said once and the round goes on")
     ap.add_argument("--round-seconds", type=float, default=0,
                     help="round length in s; 0 = untimed, first correct guess wins (default)")
     ap.add_argument("--players", default=None,
@@ -482,7 +582,28 @@ def main():
                     help="--call: pick the call-video screen region at startup (saved to "
                          "results/remote/region.json); done automatically when none is saved and role guess "
                          "is needed")
+    ap.add_argument("--ui", choices=("game", "classic"), default="game",
+                    help="game (default) = the HUMANS vs AI game window (airdraw/ui/game_view.py) with matches "
+                         "(--first-to), an intro countdown, sounds and the drawer's private word window; the "
+                         "engineering dashboard only with --debug / key d. classic = the Day 1-7 dashboard + "
+                         "guesser view, exactly as before (reference for before/after latency rows). Tag _game")
+    ap.add_argument("--debug", action="store_true",
+                    help="--ui game: also open the engineering dashboard (sliders, latency, AI top-3); key d "
+                         "toggles it (never in call role guess)")
+    ap.add_argument("--first-to", type=int, default=5,
+                    help="--ui game: a match ends when a team reaches N points (0 = endless)")
+    ap.add_argument("--intro-seconds", type=float, default=3,
+                    help="--ui game: 3-2-1 intro before each round (0 = start at once)")
+    ap.add_argument("--sound", choices=("on", "off"), default="on",
+                    help="--ui game: sound effects (assets/sounds; the voice listener is muted while they play)")
+    ap.add_argument("--max-seconds", type=float, default=0,
+                    help="quit by itself after this many seconds (smoke runs / benchmarks; 0 = off)")
     args = ap.parse_args()
+    game_ui = args.ui == "game"
+    if not game_ui and args.debug:
+        ap.error("--debug is for --ui game (the classic UI always shows the dashboard)")
+    if args.first_to < 0 or args.intro_seconds < 0 or args.max_seconds < 0:
+        ap.error("--first-to / --intro-seconds / --max-seconds must be >= 0")
     run_stamp = datetime.now().strftime("%Y%m%d-%H%M%S")  # taken at program start; ends every result file name
     if args.call:
         # --call is a one-monitor variant of the two-screen machinery; --two-screen means a fullscreen
@@ -645,17 +766,67 @@ def main():
     filter_params = dict(enabled=not args.no_smooth, min_cutoff=args.min_cutoff, beta=args.beta)
     pen_filter = PointFilter(**filter_params)     # smooths the stroke, reset at every pen-down
     cursor_filter = PointFilter(**filter_params)  # smooths the cursor dot while hovering
-    dash = Dashboard(WINDOW, dict(
+    # --ui game state (all None / unused with --ui classic, which runs exactly the Day 1-7 code path).
+    match = flow = None
+    if game_ui and game is not None:
+        match = Match(first_to=args.first_to, intro_ms=args.intro_seconds * 1000.0)
+        flow = GameFlow(game, match, call=call, turns=turns)
+    human_log = []      # this round's guesses for the human panel: human_entry dicts (reset at round start / swap)
+    show_keys = True    # --ui game local / two-screen: `h` hides the key bar (call mode: CallSession.show_keys)
+    debug_on = game_ui and args.debug  # --ui game: the engineering dashboard is shown (key d)
+    sound_counts = {}   # sound name -> times started
+    cues = SoundCues() if game_ui else None
+    player = None
+    if game_ui and args.sound == "on":
+        from airdraw.ui.sound import SoundPlayer
+        player = SoundPlayer(True)
+        if not player.enabled:
+            player = None
+    tile = GuesserTile()  # --ui game --call: the guesser's live video tile (display only)
+    tile_screen = None    # --ui game --call role draw: display-only capture of her video region (10 fps)
+
+    def dash_visible() -> bool:
+        """Is the engineering dashboard on this screen? classic: as Day 1-7 (not in call role guess);
+        game: only when debug is on (and never in call role guess: it shows the word and the AI top-3)."""
+        return dashboard_visible(call) and (debug_on if game_ui else True)
+
+    dash = Dashboard(DEBUG_WINDOW if game_ui else WINDOW, dict(
         debounce=debouncer.k, hysteresis=classifier.hysteresis, on=classifier.on, off=classifier.off,
         clear_hold_ms=CLEAR_HOLD_MS, smooth=not args.no_smooth, min_cutoff=args.min_cutoff,
         beta=args.beta, brush=0, thickness=4,
     ), BRUSH_COLORS, label=args.label, voice=voice is not None, ai_hidden=shared,
-        show=dashboard_visible(call))
+        show=dash_visible())
     guesser_open, guesser_size, guesser_forced, t_guesser_rect = False, None, False, 0.0  # --two-screen / --call
     # Cached guesser renderer (same pixels as render_guesser_view, redraws only what changed) and the
     # GuesserView.version last passed to imshow: an unchanged frame is not shown again.
     guesser_view, guesser_shown = GuesserView(), None
     guesser_camera = shared and not args.no_guesser_camera  # live camera behind the guesser's drawing
+    game_view, game_shown = None, None  # --ui game: cached GameView and the version last shown
+    if game_ui:
+        from airdraw.ui.game_view import GameView, render_word_card
+        game_view = GameView()
+        guesser_camera = not args.no_guesser_camera  # every mode: the drawer's camera behind the strokes
+
+    def initial_view(size, scoreboard=None, keys=None):
+        """First image of the guesser / shared window (before the loop runs)."""
+        if game_ui:
+            return game_view.render(**game_view_args(game, match, drawing, None, [], 0.0, call, turns, show_keys),
+                                    now_ms=0.0, size=size)
+        return render_guesser_view([], game.public_round_info(0.0) if game else None, None, size=size,
+                                   scoreboard=scoreboard, keys=keys)
+
+    main_size, main_open, t_main_rect = None, False, 0.0  # --ui game local / two-screen: the game window
+    if game_ui and not args.call:
+        main_size = LAPTOP_GAME_SIZE if args.two_screen else GAME_SIZE
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(WINDOW, *main_size)
+        cv2.moveWindow(WINDOW, 30, 30)
+        cv2.imshow(WINDOW, initial_view(main_size))
+        cv2.waitKey(30)
+        main_size = window_client_size(WINDOW) or main_size
+        main_open = True
+    word_open, word_key = False, None  # --ui game: the private word window and what it shows
+    word_pos = None  # where it goes (computed once the other windows exist)
     if args.call:
         # One monitor: a NORMAL window (not fullscreen, not minimised: WhatsApp cannot share those) on the
         # primary monitor, at the right edge so the dashboard (left) and the call stay visible.
@@ -667,9 +838,8 @@ def main():
         cv2.namedWindow(gwin, cv2.WINDOW_NORMAL)
         cv2.resizeWindow(gwin, *guesser_size)
         cv2.moveWindow(gwin, mon["x"] + max(0, mon["w"] - guesser_size[0] - 30), mon["y"] + 40)
-        cv2.imshow(gwin, render_guesser_view([], game.public_round_info(0.0), None, size=guesser_size,
-                                             scoreboard=call.scoreboard(),
-                                             keys=key_bar(call.role, call.auto) if call.show_keys else None))
+        cv2.imshow(gwin, initial_view(guesser_size, scoreboard=call.scoreboard(),
+                                      keys=key_bar(call.role, call.auto) if call.show_keys else None))
         cv2.waitKey(30)
         if not guesser_forced:
             guesser_size = window_client_size(gwin) or guesser_size
@@ -699,9 +869,7 @@ def main():
         if mon is not None:
             place_window(GUESSER_WINDOW, mon, fullscreen=True)
             for _ in range(3):  # let the window settle, then read what it really is
-                cv2.imshow(GUESSER_WINDOW, render_guesser_view(
-                    [], game.public_round_info(0.0) if game else None, None, size=guesser_size,
-                    scoreboard=team_scoreboard(game, turns)))
+                cv2.imshow(GUESSER_WINDOW, initial_view(guesser_size, scoreboard=team_scoreboard(game, turns)))
                 cv2.waitKey(30)
                 if not guesser_forced:
                     guesser_size = window_client_size(GUESSER_WINDOW) or guesser_size
@@ -711,9 +879,7 @@ def main():
         else:
             cv2.resizeWindow(GUESSER_WINDOW, *guesser_size)
             cv2.moveWindow(GUESSER_WINDOW, 80, 80)
-            cv2.imshow(GUESSER_WINDOW, render_guesser_view(
-                [], game.public_round_info(0.0) if game else None, None, size=guesser_size,
-                scoreboard=team_scoreboard(game, turns)))
+            cv2.imshow(GUESSER_WINDOW, initial_view(guesser_size, scoreboard=team_scoreboard(game, turns)))
             cv2.waitKey(30)
             if not guesser_forced:
                 guesser_size = window_client_size(GUESSER_WINDOW) or guesser_size
@@ -736,10 +902,12 @@ def main():
     if args.record:
         rec_path = args.record_path or Path("recordings") / (
             f"{run_stamp}_" + (f"{args.model.stem}_{args.backend}" if cnn else "nocls")
-            + ("_twoscreen" if args.two_screen else "") + ("_call" if args.call else "") + ".mp4")
+            + ("_twoscreen" if args.two_screen else "") + ("_call" if args.call else "")
+            + ("_game" if game_ui else "") + ".mp4")
         recorder = Recorder(rec_path, fps=args.record_fps)
         print(f"record: {rec_path} at {args.record_fps:g} fps (records "
-              + ("drawer | guesser side by side" if args.two_screen else
+              + (f"the game window, letterboxed to {RECORD_GUESSER_W}x{RECORD_HEIGHT}" if game_ui else
+                 "drawer | guesser side by side" if args.two_screen else
                  "the shared window (what the call sees), letterboxed to 1280x720" if args.call
                  else "the dashboard window as shown") + ")")
     guesses = [] if cnn else None  # latest top-3 [(name, prob)]; None = classifier disabled
@@ -794,6 +962,62 @@ def main():
     if call is not None and call.role == GUESS:
         warn_overlap()
 
+    def open_tile_screen():
+        """--ui game --call role draw: a display-only grab of her video region for the guesser tile (10 fps,
+        newest frame only, never tracked). No region / a failed capture -> None (the avatar is shown)."""
+        nonlocal tile_screen
+        if not game_ui or call is None or region is None or tile_screen is not None:
+            return
+        try:
+            tile_screen = ScreenRegionSource(region, fps=10)
+        except RuntimeError as e:
+            tile_screen = None
+            print(f"call: guesser tile capture failed ({e}); her avatar is shown instead")
+
+    def close_tile_screen():
+        nonlocal tile_screen
+        if tile_screen is not None:
+            tile_screen.release()
+            tile_screen = None
+
+    if call is not None and call.role == DRAW:
+        open_tile_screen()
+
+    def show_word(on):
+        """--ui game: the drawer's PRIVATE word window (never the shared one). Shown in local / two-screen
+        play and call role draw; closed in call role guess (the host guesses there)."""
+        nonlocal word_open, word_key, word_pos
+        if not on:
+            if word_open:
+                try:
+                    cv2.destroyWindow(WORD_WINDOW)
+                except cv2.error:
+                    pass
+            # placed again when it comes back: the shared window may have moved meanwhile (warn_overlap)
+            word_open, word_key, word_pos = False, None, None
+            return
+        if word_open:
+            return
+        if word_pos is None:
+            from airdraw.ui.screens import list_monitors
+            mons = list_monitors(dpi_aware=args.call)  # call mode is DPI aware (physical px)
+            m0 = next((m for m in mons if m["primary"]), None) or dict(x=0, y=0, w=1920, h=1080)
+            avoid = []
+            for wn, is_open in ((gwin, guesser_open), (WINDOW, main_open)):
+                if is_open:
+                    try:
+                        x, y, ww, hh = cv2.getWindowImageRect(wn)
+                        if ww > 0 and hh > 0:
+                            avoid.append((x, y - 40, ww, hh + 40))  # + the title bar
+                    except cv2.error:
+                        pass
+            if call is not None and region is not None:
+                avoid.append(tuple(region))  # keep her call video visible too
+            word_pos = place_word_window(WORD_SIZE, m0, avoid)
+        cv2.namedWindow(WORD_WINDOW, cv2.WINDOW_AUTOSIZE)
+        cv2.moveWindow(WORD_WINDOW, *word_pos)
+        word_open = True
+
     def reopen_webcam(reason, now_ms, canvas=None):
         """Release the webcam reader + VideoCapture and open a new one with the same settings
         (cam_open_kw). Synchronous (a DSHOW open took 2.4-3.6 s while the camera was held
@@ -807,11 +1031,11 @@ def main():
         fb = "n/a" if fps_before is None else f"{fps_before:.1f}"
         print(f"camera: reopening #{len(reopen_events) + 1} ({reason}; usable fps before {fb}"
               + ("" if black_before is None else f", black {100 * black_before:.0f}%") + ")...")
-        if canvas is not None and dashboard_visible(call):
+        if canvas is not None and dash_visible():  # --ui game: canvas is the debug dashboard (if shown)
             note = canvas.copy()
             for col, th in (((0, 0, 0), 5), ((0, 220, 255), 2)):
                 cv2.putText(note, "reopening camera...", (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 1.0, col, th)
-            cv2.imshow(WINDOW, note)
+            cv2.imshow(dash.window, note)
             cv2.waitKey(1)
         was_current = cam is webcam
         if n_frames >= WARMUP_FRAMES:  # before that, the counters are reset at warm-up anyway
@@ -883,6 +1107,8 @@ def main():
                 call.round_ended(game.t_end, game)  # --auto-next countdown (not if a new round is playing)
             elif turns is not None:  # local / --two-screen: the turn the round was played in
                 r.update(drawer=turns.drawer, guesser=turns.guesser)
+            if flow is not None:  # --ui game: the match score / result scene (display names)
+                flow.finished(r, now_ms)
             if voice is not None:  # attach the friend's side before the record is written
                 friend_voice = [u for u in round_utts if u["correct"] and u["used"]]
                 r.update(friend_via=("voice" if friend_voice else "key") if r["outcome"] == "friend" else None,
@@ -923,6 +1149,8 @@ def main():
                      audio_ms=round(r["audio_ms"]), used=False)
             if current:
                 round_utts.append(u)
+                if j["category"]:  # --ui game human panel: recognised guesses only (no "um ...")
+                    human_log.append(human_entry(r["text"], u["t_recognized_ms"], j["correct"]))
                 if j["correct"]:
                     u["used"] = game.friend_guessed(now_ms)
             elif last_round is not None and r["gen"] == voice.gen:
@@ -984,8 +1212,11 @@ def main():
                 new_screen.release()
             return False
         if call.role == GUESS:
+            close_tile_screen()  # --ui game: the tile shows the host's webcam now (peeked, display only)
             screen = cam = new_screen
             dash.close_window()  # the user is the guesser now: no target / AI on this screen
+            if game_ui:
+                show_word(False)  # nothing about the word on the host's screen in role guess
             warn_overlap()
         else:
             if screen is not None:
@@ -995,7 +1226,14 @@ def main():
             # look like a low frame rate (and the role-guess frames are not counted as delivered).
             watchdog.reset(time.perf_counter())
             last_seq = None
-            dash.open_window()
+            if dash_visible():
+                dash.open_window()
+            open_tile_screen()  # --ui game: her video region again, display only (no-op in classic)
+            if game_ui:
+                show_word(True)
+        if flow is not None:
+            flow.swapped()  # the intro / result shows the new drawer and guesser
+        human_log.clear()
         if voice is not None:
             if voice.set_source(call.voice_source):
                 print(f"voice: now {call.voice_source}" + (f" ({voice.loopback_name})"
@@ -1016,10 +1254,11 @@ def main():
                                                else f"{call.partner_name} draws, you guess (mic)"), now_ms)
         return True
 
-    def start_round(now_ms, w, h, auto=False):
+    def start_round(now_ms, w, h, auto=False, rotate=True):
         """`n` / the auto-flow: start a round. A round still playing ends as "skipped" (not saved). Call
         mode: role guess deals the next card (word secret from the user), role draw a random word;
-        `auto` = started by the countdown (round CSV column auto)."""
+        `auto` = started by the countdown (round CSV column auto). rotate=False (--ui game): the drawer
+        already rotated when the intro was requested (GameFlow.request)."""
         nonlocal round_utts, last_round
         if call is not None:
             call.deal(game, now_ms, rng, auto=auto)
@@ -1029,11 +1268,12 @@ def main():
             # has finished (skips included), so the first round is players[0]'s.
             if game.skip(now_ms):
                 flush_rounds(w, h)
-            if turns is not None and game.rounds:
+            if rotate and turns is not None and game.rounds:
                 turns.advance()
             game.start(now_ms, rng)
         flush_rounds(w, h)
         round_utts, last_round = [], None
+        human_log.clear()
         if voice_ui is not None:
             voice_ui.update(last_text=None, last_match=None, last_correct=False)
         # Cleared at the START of a round, not at the end, so the result banner still
@@ -1054,14 +1294,79 @@ def main():
         swap path (sources, voice, dashboard, drawing), THEN deal the round, so the next card exists
         only once the round starts. A failed swap keeps the role and pauses the flow (no loop)."""
         msg0 = (message, message_until)
-        res = call.run_auto(lambda: swap_roles(now_ms, w, h, auto=True),
-                            lambda: start_round(now_ms, w, h, auto=not early))
+        # --ui game: the round is dealt at the END of the intro (request_next -> intro -> start_round)
+        deal = ((lambda: request_next(now_ms, w, h, auto=not early)) if flow is not None
+                else (lambda: start_round(now_ms, w, h, auto=not early)))
+        res = call.run_auto(lambda: swap_roles(now_ms, w, h, auto=True), deal)
         if res == "fallback":  # swap_roles says why (no deck / no region / capture error)
             why = message if (message, message_until) != msg0 and message else "automatic swap failed"
             show_message(f"{why}; auto-next paused (n = round in this role, p resumes)", now_ms)
 
+    def request_next(now_ms, w, h, auto=False):
+        """--ui game `n` / the auto-flow: finish a playing round first (skip + flush: Match refuses while
+        playing), then ask the Match for the next round (intro, or match end when decided). The Game round
+        itself starts when the intro is over (main loop: flow.intro_due -> start_round + flow.started)."""
+        if game.skip(now_ms):
+            flush_rounds(w, h)
+        res = flow.request(now_ms, auto=auto)
+        if res == "match_end":
+            print(f"Match {match.match_no} over: Humans {match.score_humans} : {match.score_ai} AI "
+                  "(n = new match)")
+        elif res == "new_match":
+            print(f"Match {match.match_no}: first to {args.first_to}" if args.first_to else
+                  f"Match {match.match_no} (endless)")
+        return res
+
+    def render_game_ui(frame, frame_wh, dash_info, now_ms):
+        """--ui game, inside stage "render": the debug dashboard (stage render_debug, only when shown), the
+        GameView (stage render_game: shared / guesser / local game window, plus the laptop's copy with
+        --two-screen) and the private word card (stage render_word, only when its word changed).
+        `frame` carries the strokes + cursor only. Returns (game frame, dashboard image or None)."""
+        nonlocal guesser_size, t_guesser_rect, main_size, t_main_rect, game_shown, word_key
+        canvas = None
+        if dash_visible():
+            with timer.time("render_debug"):
+                canvas = dash.render(frame, dash_info())
+                cv2.imshow(dash.window, canvas)
+        with timer.time("render_game"):
+            t = time.perf_counter()
+            if guesser_open and not guesser_forced and t - t_guesser_rect > GUESSER_RECT_EVERY_S:
+                t_guesser_rect = t  # follow user resizes of the window
+                guesser_size = window_client_size(gwin) or guesser_size
+            if main_open and t - t_main_rect > GUESSER_RECT_EVERY_S:
+                t_main_rect = t
+                main_size = window_client_size(WINDOW) or main_size
+            src, mirror = tile_source(call, webcam, tile_screen, args.remote_mirror == "on")
+            # Game-safe inputs ONLY (game_view_args): never game.info(), the target, the deck or guesses.
+            # gframe is GameView's reused buffer: valid until the next render call.
+            gframe = game_view.render(
+                **game_view_args(game, match, drawing, voice_ui, human_log, now_ms, call, turns, show_keys),
+                now_ms=now_ms, size=guesser_size if shared else main_size, frame_size=frame_wh,
+                camera=frame if guesser_camera else None, guesser_cam=tile.frame(src, mirror))
+            if game_view.version != game_shown:
+                if guesser_open:
+                    cv2.imshow(gwin, gframe)
+                if main_open:  # local: the game window; --two-screen: the drawer's (scaled) copy
+                    cv2.imshow(WINDOW, gframe if not shared else fit_frame(gframe, *main_size))
+                game_shown = game_view.version
+        if word_open:
+            with timer.time("render_word"):
+                live = game is not None and game.state != IDLE
+                wk = (game.target if live else None, game.card_no if live else None)
+                if wk != word_key:
+                    cv2.imshow(WORD_WINDOW, render_word_card(*wk, size=WORD_SIZE))
+                    word_key = wk
+        return gframe, canvas
+
     now_ms, w, h = 0.0, args.width, args.height  # last frame's time and size (for a forced swap)
     canvas = None  # last dashboard image (the reopen note is drawn on a copy)
+    gframe = None  # last guesser / shared / game image
+    if game_ui and (call is None or call.role == DRAW):
+        show_word(True)
+    if game_ui:
+        print("ui: game" + (f" | first to {args.first_to}" if args.first_to else " | endless match")
+              + f" | intro {args.intro_seconds:g} s | sound {'on' if player else 'off'}"
+              + (" | debug dashboard" if debug_on else " | d = debug dashboard") + " | n starts the match")
     try:
         with HandTracker(num_hands=1, min_det=args.min_det, min_presence=args.min_presence,
                          min_track=args.min_track) as tracker:
@@ -1241,7 +1546,15 @@ def main():
                     if palm_since and not cleared_this_hold:
                         palm_frac = min(1.0, (now_ms - palm_since) / s["clear_hold_ms"])
                     canvas = None
-                    if dashboard_visible(call):  # call mode role guess: no dashboard at all (target, AI)
+                    if game_ui:  # --ui game: game window(s) + private word card (+ debug dashboard)
+                        gframe, canvas = render_game_ui(frame, (w, h), lambda: dict(
+                            state=state, raw=raw, ext=classifier.last_ext, palm_frac=palm_frac, gt=gt,
+                            saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
+                            cam_fps=cam_fps, latency={st: timer.recent(st) for st in timer.samples},
+                            guesses=guesses, round=game.info(now_ms) if game else None, message=message,
+                            voice=voice_ui, countdown=call.countdown(now_ms) if call is not None else None,
+                        ), now_ms)
+                    elif dashboard_visible(call):  # call mode role guess: no dashboard at all (target, AI)
                         canvas = dash.render(frame, dict(
                             state=state, raw=raw, ext=classifier.last_ext, palm_frac=palm_frac, gt=gt,
                             saved=saved, strokes=len(drawing.display_strokes()), fps=fps_loop,
@@ -1250,8 +1563,9 @@ def main():
                             voice=voice_ui, countdown=call.countdown(now_ms) if call is not None else None,
                         ))
                         cv2.imshow(WINDOW, canvas)
-                    gframe = None
-                    if shared:  # nested in "render" (render = both windows + waitKey)
+                    if not game_ui:
+                        gframe = None
+                    if shared and not game_ui:  # nested in "render" (render = both windows + waitKey)
                         with timer.time("render_guesser"):
                             if (guesser_open and not guesser_forced
                                     and time.perf_counter() - t_guesser_rect > GUESSER_RECT_EVERY_S):
@@ -1275,7 +1589,9 @@ def main():
 
                 if recorder is not None:  # own stage; inside "busy" by definition (t_end - t_got)
                     with timer.time("record"):
-                        if args.call:  # what the call sees, fixed size whatever the window / role
+                        if game_ui:  # the game window (call: what the call sees), fixed 1280x720
+                            recorder.add(fit_frame(gframe, RECORD_GUESSER_W, RECORD_HEIGHT))
+                        elif args.call:  # what the call sees, fixed size whatever the window / role
                             recorder.add(letterbox(gframe, RECORD_GUESSER_W, RECORD_HEIGHT))
                         else:
                             recorder.add(canvas if gframe is None else side_by_side(canvas, gframe))
@@ -1305,7 +1621,19 @@ def main():
                 if not dash.handle_key(key) and key in KEY_ACTIONS:
                     actions.append(KEY_ACTIONS[key])
                 # closed with the X button (call mode role guess: the dashboard is closed on purpose)
-                if dashboard_visible(call) and cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                if not game_ui:
+                    if dashboard_visible(call) and cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                        actions.append("quit")
+                else:
+                    if main_open and cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                        actions.append("quit")  # local / two-screen: the game window is the app
+                    if dash_visible() and cv2.getWindowProperty(dash.window, cv2.WND_PROP_VISIBLE) < 1:
+                        debug_on = False  # the debug dashboard closed by hand: just stop showing it
+                        dash.close_window()
+                    if word_open and cv2.getWindowProperty(WORD_WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                        show_word(False)
+                        print("word window closed (it comes back with the next role draw)")
+                if args.max_seconds and time.perf_counter() - t_start >= args.max_seconds:
                     actions.append("quit")
                 if guesser_open and cv2.getWindowProperty(gwin, cv2.WND_PROP_VISIBLE) < 1:
                     guesser_open = False  # closed alone: stop showing it (imshow would re-create it)
@@ -1339,6 +1667,16 @@ def main():
                             show_message("r swaps roles in --call mode only", now_ms)
                         else:
                             swap_roles(now_ms, w, h)  # during the countdown: replaces the automatic swap
+                    elif action == "ui:debug":
+                        if not game_ui:
+                            pass  # --ui classic: the dashboard is the main window already
+                        elif not dashboard_visible(call):
+                            show_message("role guess: no debug dashboard (it shows the word and the AI)", now_ms)
+                        else:
+                            debug_on = not debug_on
+                            dash.open_window() if debug_on else dash.close_window()
+                    elif action == "call:keys" and call is None and game_ui:
+                        show_keys = not show_keys  # local / two-screen game window key bar
                     elif action in ("call:pause", "call:keys") and call is None:
                         show_message("p / h work in --call mode only", now_ms)
                     elif action == "call:pause":
@@ -1353,22 +1691,50 @@ def main():
                         call.toggle_keys()
                     elif action.startswith("round:") and game is None:
                         show_message("rounds need the classifier (started with --no-classifier)", now_ms)
+                    elif action == "round:new" and flow is not None:
+                        # --ui game: intro first (the round starts at its end); countdown / match end with
+                        # a pending call swap: swap first (the auto path), then the intro
+                        if flow.n_starts_auto():
+                            auto_next(now_ms, w, h, early=True)
+                        else:
+                            request_next(now_ms, w, h)
                     elif action == "round:new":
                         if call is not None and call.counting_down:  # skip the countdown: swap + start now
                             auto_next(now_ms, w, h, early=True)
                         else:
                             start_round(now_ms, w, h)
                     elif action == "round:friend":
-                        game.friend_guessed(now_ms)
+                        t_round = now_ms - game.t_start
+                        if game.friend_guessed(now_ms) and game_ui:  # the human panel turns green
+                            who = (match.guesser_name if match is not None else None) or "guesser"
+                            human_log.append(human_entry(f"{who} got it", t_round, True))
                     elif action == "round:skip":
-                        game.skip(now_ms)
+                        if flow is not None and flow.cancel(now_ms):  # x during the intro: no round
+                            show_message("intro cancelled (n = next round)", now_ms)
+                        else:
+                            game.skip(now_ms)
                     elif action == "gt:off":
                         gt = None
                     elif action.startswith("gt:"):
                         gt = Gesture(action[3:])
                 if game is not None:
                     flush_rounds(w, h)  # save before the next frame can change the drawing
-                if call is not None and call.due(now_ms, game):  # --auto-next: countdown over
+                if flow is not None:  # --ui game round flow (after the key dispatch and the flush)
+                    due = flow.auto_due(now_ms)
+                    if due == "auto":  # countdown over: swap, then the intro
+                        auto_next(now_ms, w, h)
+                    elif due == "match_end" or flow.match_end_due(now_ms):  # decided: result splash, then
+                        # the match-end screen by itself (no swap, no round); n starts the next match
+                        print(f"Match {match.match_no} over: Humans {match.score_humans} : {match.score_ai} AI "
+                              "(n = new match)")
+                    if flow.intro_due(now_ms):  # game.start and match.round_started with the same now
+                        start_round(now_ms, w, h, auto=flow.pending_auto, rotate=False)
+                        flow.started(now_ms)
+                    if player is not None:
+                        play_sounds(player, cues.update(now_ms, match.public(now_ms), game.public_round_info(now_ms),
+                                                        sum(1 for e in human_log if not e["correct"])),
+                                    voice, sound_counts)
+                elif call is not None and call.due(now_ms, game):  # --auto-next: countdown over
                     auto_next(now_ms, w, h)
                 # Auto reopen: after this iteration's samples, so the open time is in no stage.
                 if reopen_auto and cam is webcam and watchdog.due(time.perf_counter()):
@@ -1380,6 +1746,11 @@ def main():
                   + (f" | write error: {recorder.error}" if recorder.error else ""))
 
     t_stop = time.perf_counter()
+    if player is not None:
+        player.close()
+    close_tile_screen()
+    duck_stats = (dict(duck_count=voice.duck_count, ducked_ms=round(voice.ducked_ms, 1))
+                  if voice is not None else dict(duck_count=0, ducked_ms=0.0))
     if voice is not None:
         voice.stop()
     # Capture summary = the webcam (in call mode it also idled during role guess; the screen grab of a
@@ -1406,12 +1777,16 @@ def main():
            + (f"_{args.finger_method}" if args.finger_method != "distance" else "")
            + (f"_hold{args.hold_frames}" if args.hold_frames > 0 else "")
            + (("_cls" + (f"_threads{args.threads}" if args.threads else "")
-               + f"_{args.model.stem}_{args.backend}" + ("_refprep" if args.reference_preprocess else ""))
+               + f"_{args.model.stem}_{args.backend}" + ("_refprep" if args.reference_preprocess else "")
+               # AI word rule: _t95 = --threshold 0.95 (old 0.5 runs have no _t tag), _lfN if not 3
+               + f"_t{round(args.threshold * 100):d}"
+               + (f"_lf{args.lock_frames}" if args.lock_frames != 3 else ""))
               if cnn else "_nocls")
            + (f"_voice_{args.whisper_size}" + (f"_stt{args.stt_threads}" if args.stt_threads != 2 else "")
               if voice is not None else "")
            + ("_twoscreen" if args.two_screen else "")
-           + ("_call" if args.call else "")).lower() + f"_{run_stamp}"
+           + ("_call" if args.call else "")
+           + ("_game" if game_ui else "")).lower() + f"_{run_stamp}"  # --ui classic: no ui part (as before)
     # Never overwrite: if any file of this run's tag exists, suffix _2, _3, ... (same tag everywhere).
     _pats = [(live_dir, "latency_{}.csv"), (live_dir, "capture_{}.json"), (live_dir, "rounds_{}.csv"),
              (live_dir, "voice_rounds_{}.csv"), (gest_dir, "log_{}.csv"), (gest_dir, "landmarks_{}.npz")]
@@ -1482,6 +1857,21 @@ def main():
         summary["call"] = dict(final_role=call.role, role_swaps=call.n_swaps, scores=dict(call.scores),
                                region=list(region) if region else None, remote_mirror=args.remote_mirror,
                                screen_last_stint=sstats, **call.stats())
+    summary["ui"] = args.ui
+    if game_ui:
+        summary["game_ui"] = dict(
+            first_to=args.first_to, intro_seconds=args.intro_seconds, sound=args.sound,
+            sound_available=player is not None, sounds=dict(sound_counts),
+            wrong_suppressed=cues.suppressed if cues is not None else 0, **duck_stats,
+            debug_at_end=debug_on, guesser_tile_refreshes=tile.n_refresh,
+            matches=match.all_summaries() if match is not None else [])
+        if match is not None:
+            ms = match.all_summaries()
+            print(f"Matches: {len(ms)} | " + ", ".join(
+                f"#{m['match_no']} {m['score_humans']}:{m['score_ai']}"
+                + (f" {m['winner']} win" if m["winner"] else "") for m in ms) if ms else "Matches: none played")
+            print("Sounds: " + (", ".join(f"{k} {v}" for k, v in sorted(sound_counts.items())) or "none")
+                  + f" | ducked {duck_stats['duck_count']}x, {duck_stats['ducked_ms']:.0f} ms of audio")
     fmt = lambda v: "n/a" if v is None else f"{v:.1f}"
     print(f"\nCapture: {args.capture} | fourcc {fourcc or 'default'} -> {reported['fourcc']} "
           f"| fps {fps_req or 'default'} -> {reported['fps']:g}"

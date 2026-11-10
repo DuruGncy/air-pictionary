@@ -621,6 +621,99 @@ def test_letterbox_and_overlap():
     assert not rects_overlap((0, 0, 100, 100), (0, 100, 50, 50))
 
 
+# ------------------------------------------------------------------ --ui game: game_view_args (GameView inputs)
+def _game_round(seed, live_names, wrong, call_role=GUESS):
+    """A --ui game call round in progress: Match intro -> deal -> live AI guesses (secret) + one SAID wrong
+    word and one wrong human guess (public, the same in both rounds)."""
+    from airdraw.game.match import Match
+    from airdraw.game.session_ui import GameFlow, human_entry
+    call = CallSession(call_role, partner_name="Anna", my_name="Mathias", deck=Deck(seed, CATS), auto_next_s=5)
+    g, m = _game(), Match(first_to=5)
+    flow = GameFlow(g, m, call=call)
+    assert flow.request(0.0) == "intro"
+    call.deal(g, 3000.0)
+    flow.started(3000.0)
+    g.update(3500.0, [(g.target, 0.45), (live_names[0], 0.3)], 40)
+    for t in (3600.0, 3700.0, 3800.0):
+        g.update(t, [(wrong, 0.6), (g.target, 0.2)], 40)
+    g.update(4500.0, [(live_names[1], 0.3), (g.target, 0.25)], 40)
+    assert g.state == PLAYING and [e["label"] for e in g.ai_said] == [wrong]
+    log = [human_entry("is it a bird", 1200.0, False)]
+    return call, g, m, log
+
+
+def test_game_view_args_hides_secret_across_decks():
+    """--ui game role guess: two decks whose card 1 holds different words, different live AI guesses ->
+    identical GameView inputs (minus nothing) and pixel-identical game frames while PLAYING."""
+    from airdraw.game.match import PUBLIC_KEYS
+    from airdraw.ui.game_view import GameView
+    from play import GAME_VIEW_KEYS, game_view_args
+    sa, sb = _two_seeds_different_first_card()
+    ta, tb = card_target(sa, CATS, 1), card_target(sb, CATS, 1)
+    wrong = next(c for c in CATS if c not in (ta, tb, "cat", "dog", "tree", "fish"))
+    d = _drawing()
+    rng = np.random.default_rng(1)
+    cam = rng.integers(0, 256, (480, 640, 3), dtype=np.uint8)
+    tile = rng.integers(0, 256, (360, 480, 3), dtype=np.uint8)
+    frames, seen = [], []
+    for seed, live in ((sa, ("cat", "dog")), (sb, ("tree", "fish"))):
+        call, g, m, log = _game_round(seed, live, wrong)
+        g.score_friend, call.scores["you"] = 7, 7  # session totals: never on screen (the match score is)
+        a = game_view_args(g, m, d, VOICE_UI, log, 5000.0, call)
+        assert set(a) == set(GAME_VIEW_KEYS), sorted(a)
+        assert set(a["match"]) == set(PUBLIC_KEYS)
+        assert a["public_info"]["score_humans"] == a["public_info"]["score_friend"] == m.score_humans == 0
+        assert a["public_info"]["score_ai"] == 0 and g.score_friend == 7  # Game itself is untouched
+        assert "target" not in a["public_info"] and "ai_history" not in a["public_info"]
+        assert a["human_said"] == [{"text": "is it a bird", "t_ms": 1200.0, "correct": False}]
+        assert a["people"] == dict(drawer="Anna", guesser="Mathias") and a["say_threshold"] == 0.5
+        assert a["keys"] == key_bar(GUESS, ui="game") and a["countdown"] is None
+        values = [v for v in _walk({k: v for k, v in a.items() if k != "strokes"}) if isinstance(v, str)]
+        for secret in (g.target, *live):
+            assert secret not in values, (secret, values)
+        seen.append(a)
+        frames.append(GameView().render(**a, now_ms=5000.0, size=(1280, 720), frame_size=FRAME, camera=cam,
+                                        guesser_cam=tile).copy())
+    assert np.array_equal(frames[0], frames[1]), "the game window depends on the secret word / AI guesses"
+    # the card number IS shown; the public said word IS shown
+    gv = lambda a: GameView().render(**a, now_ms=5000.0, size=(1280, 720), frame_size=FRAME, camera=cam,
+                                     guesser_cam=tile)
+    assert not np.array_equal(frames[0], gv({**seen[0], "public_info": {**seen[0]["public_info"], "card_no": 2}}))
+    assert not np.array_equal(frames[0], gv({**seen[0], "public_info": {**seen[0]["public_info"], "ai_said": []}}))
+    # a correct human entry is never passed while PLAYING (its text could hold the word)
+    from airdraw.game.session_ui import human_entry
+    call, g, m, log = _game_round(sa, ("cat", "dog"), wrong)
+    log.append(human_entry(f"it's a {g.target}", 4800.0, True))
+    a = game_view_args(g, m, d, VOICE_UI, log, 5000.0, call)
+    assert all(not e["correct"] for e in a["human_said"]) and g.target not in repr(a["human_said"])
+    # after the round the word may be revealed (the view changes)
+    g.skip(6000.0)
+    for r in g.pop_finished():
+        call.record(r)
+        m.round_finished(r, 6000.0)
+    r1 = GameView().render(**game_view_args(g, m, d, VOICE_UI, log, 6000.0, call), now_ms=6000.0,
+                           size=(1280, 720), frame_size=FRAME, camera=cam)
+    assert not np.array_equal(r1, frames[0])
+
+
+def test_game_view_args_countdown_and_role_draw():
+    """Role draw (partner guesses): random word, no card; the countdown whitelist reaches the view."""
+    from play import game_view_args
+    call, g, m, log = _game_round("s", ("cat", "dog"), next(c for c in CATS), call_role=DRAW)
+    a = game_view_args(g, m, _drawing(), None, [], 5000.0, call)
+    assert a["people"] == dict(drawer="Mathias", guesser="Anna") and a["public_info"]["card_no"] is None
+    assert a["voice_ui"] is None and a["keys"] == key_bar(DRAW, ui="game")
+    g.skip(6000.0)
+    for r in g.pop_finished():
+        call.record(r)
+        call.round_ended(g.t_end, g)
+        m.round_finished(r, 6000.0)
+    a = game_view_args(g, m, _drawing(), None, [], 7000.0, call)
+    assert a["countdown"] == dict(seconds_left=4, next_drawer_name="Anna", paused=False)
+    call.toggle_keys()
+    assert game_view_args(g, m, _drawing(), None, [], 7000.0, call)["keys"] is None
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

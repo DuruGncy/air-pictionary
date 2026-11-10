@@ -1,0 +1,21 @@
+run,view,case,description,n,median_ms,p95_ms,mean_ms,threads_cv2
+1,old,old_cached_canvas,"GuesserView (cached), canvas, growing strokes",600,0.5041,0.9778,0.5583,1
+1,old,old_cached_camera,"GuesserView (cached), 640x480 camera changing",600,0.7194,0.9605,0.7469,1
+1,old,old_uncached_canvas,"render_guesser_view (uncached), canvas, growing strokes",600,7.0599,11.0295,7.0570,1
+1,old,old_uncached_camera,"render_guesser_view (uncached), 640x480 camera changing",600,2.3205,2.6556,2.3616,1
+1,new,new_a_idle,"GameView, inputs unchanged",600,0.1366,0.1632,0.1414,1
+1,new,new_b_canvas,"GameView, playing, canvas, growing strokes",600,2.4061,3.1821,2.4147,1
+1,new,new_c_camera,"GameView, playing, 640x480 camera changing",600,1.3554,1.6695,1.3996,1
+1,new,new_d_camera_tile_live,"GameView, (c) + 320x180 tile + ai_conf + voice level changing",600,3.0078,3.9950,3.0484,1
+1,new,new_e1_new_ai_word,"GameView, (d)-like, 0-400 ms after a new wrong AI word",600,2.7866,3.4231,2.8802,1
+1,new,new_e2_result_confetti,"GameView, result scene, first 2 s (confetti), camera + tile",600,5.1456,5.8320,5.1215,1
+2,old,old_cached_canvas,"GuesserView (cached), canvas, growing strokes",600,0.5114,1.0375,0.5721,1
+2,old,old_cached_camera,"GuesserView (cached), 640x480 camera changing",600,0.7222,1.0507,0.7610,1
+2,old,old_uncached_canvas,"render_guesser_view (uncached), canvas, growing strokes",600,6.9873,11.2842,7.1043,1
+2,old,old_uncached_camera,"render_guesser_view (uncached), 640x480 camera changing",600,2.3208,2.7040,2.3712,1
+2,new,new_a_idle,"GameView, inputs unchanged",600,0.1374,0.1602,0.1426,1
+2,new,new_b_canvas,"GameView, playing, canvas, growing strokes",600,2.3008,2.9515,2.3192,1
+2,new,new_c_camera,"GameView, playing, 640x480 camera changing",600,1.3499,1.6181,1.3874,1
+2,new,new_d_camera_tile_live,"GameView, (c) + 320x180 tile + ai_conf + voice level changing",600,3.0057,3.8514,3.0007,1
+2,new,new_e1_new_ai_word,"GameView, (d)-like, 0-400 ms after a new wrong AI word",600,2.8145,3.5776,2.9254,1
+2,new,new_e2_result_confetti,"GameView, result scene, first 2 s (confetti), camera + tile",600,5.1379,6.4377,5.2199,1

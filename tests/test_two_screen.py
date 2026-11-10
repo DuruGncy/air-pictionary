@@ -12,9 +12,9 @@ from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game, format_ai_history  
 
 CATS = read_categories()
 INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
-             "score_friend", "score_humans", "ai_locked"}
+             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf"}
 PUBLIC_KEYS = {"state", "timed", "elapsed", "time_left", "duration", "timer_frac", "result", "score_ai",
-               "score_friend", "score_humans", "ai_locked", "card_no"}
+               "score_friend", "score_humans", "ai_locked", "card_no", "ai_said", "ai_conf"}
 RESULT_EXTRA = {"target", "ai_label", "ai_history"}
 GUESS_KEYS = {"guesses", "last_guesses", "top3", "top1", "p", "probs", "p_top1", "ai_history", "history"}
 
@@ -98,7 +98,8 @@ def test_public_playing_never_leaks_target():
             pub = g.public_round_info(t + 1)
             assert g.state == PLAYING and set(pub) == PUBLIC_KEYS
             _assert_safe(pub, target)
-            assert not any(isinstance(v, float) and v in (0.45, 0.3) for _, v in _walk(pub))
+            assert not any(isinstance(v, float) and v in (0.45, 0.3) for k, v in _walk(pub) if k != "ai_conf")
+            assert pub["ai_conf"] == 0.45 and pub["ai_said"] == []  # public on purpose: bare top-1 prob
         assert 0.0 <= pub["timer_frac"] <= 1.0
     # also via the real random start for every seed that hits each category
     g = _game()
@@ -171,7 +172,8 @@ def test_public_untimed_fields_and_leak_safety():
             assert pub["timed"] is False and pub["time_left"] is None and pub["duration"] is None
             assert pub["timer_frac"] is None and abs(pub["elapsed"] - (t + 1) / 1000.0) < 1e-9
             _assert_safe(pub, target)
-            assert not any(isinstance(v, float) and v in (0.45, 0.3) for _, v in _walk(pub))
+            assert not any(isinstance(v, float) and v in (0.45, 0.3) for k, v in _walk(pub) if k != "ai_conf")
+            assert pub["ai_conf"] == 0.45 and pub["ai_said"] == []  # public on purpose: bare top-1 prob
     g = _game(duration_ms=0)
     pub = g.public_round_info(0)
     assert pub["state"] == IDLE and set(pub) == PUBLIC_KEYS and pub["timer_frac"] is None
@@ -207,7 +209,7 @@ def test_existing_info_unchanged():
                 "n_points_first_correct", "frac_points_first_correct", "n_points", "top3_final",
                 "top1_final", "p_top1_final", "n_classifications", "guess_history", "threshold",
                 "lock_frames"}
-    assert set(rec) == old_keys | {"ai_history", "card_no", "timed"}  # card_no: --call, None without a deck
+    assert set(rec) == old_keys | {"ai_history", "card_no", "timed", "ai_said"}  # card_no: --call, None without a deck
     assert rec["card_no"] is None
 
 

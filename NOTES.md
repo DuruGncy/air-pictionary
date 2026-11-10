@@ -766,3 +766,110 @@ Grab cost scales with the pixels, so a small region is cheaper. Short runs (n = 
 
 ## 2026-11-10: Rule change
 Untimed, first correct guess wins, Humans vs AI team score (per-player counts stay in the logs). Earlier round logs (Day 3-5, 16 rounds + voice rounds) were 20 s timed; reproduce with `--round-seconds 20`. New `--players` rotates the drawer after every round; round CSVs gain `drawer`, `guesser`, `timed`.
+
+## 2026-11-10: Game design: Humans vs AI
+
+Status: implemented and unit-tested; the integration was only smoke-run (short runs on one laptop). Read the **Not verified** list at the end before quoting anything from this section.
+
+### Why
+- The old window looked like an engineering dashboard (sliders, latency, top-3 probabilities). For a game with a friend it should look like a game: a versus bar, two sides (humans and AI), a big drawing stage. The dashboard is still there (`--ui classic`, or `--debug` / key `d` in the game UI).
+- The AI should behave like a player. Old rule: only a lock on the target (p >= 0.5 for 3 classifications) ended the round, and the AI never said anything wrong. New rule: the AI SAYS a word out loud, any word, so its mistakes are public and the human side can hear them (and use them).
+
+### The rule (`airdraw/game/rounds.py`)
+The AI says a label once it is the top-1 guess with p >= threshold for `lock_frames` (3) consecutive classifications, for ANY label. A streak follows the current top-1 label; each label is said at most once per round. Saying the target ends the round with an AI point; a wrong word scores nothing, is shown to everyone (struck through) and the round goes on. Default threshold 0.95 (was 0.5, target only). Public fields: `ai_said` (label, time, correct) and `ai_conf` (a bare top-1 probability, no label). Round CSVs gain `threshold`, `lock_frames`, `ai_said`; run tags gain `_t95` (and `_game`).
+
+### The rule was measured (`scripts/eval/eval_say_rule.py` -> `results/calibration/say_rule.md`, `say_rule.csv`, `say_rule_per_drawing.csv`)
+Method: the 90 frozen air test drawings (report only, never tuned on) replayed point by point through the real `Game` (one classification per new raw point, `cnn_28_aug` ONNX; probabilities identical to a fresh `classify()`, max |dp| = 0). Wilson 95% CIs.
+
+Air test, lock_frames = 3 (the live default), by threshold:
+
+| rule | threshold | says target [95% CI] | median % drawn at target (IQR) | wrong words per drawing | drawings with >= 1 wrong word [95% CI] | says nothing |
+|---|---|---|---|---|---|---|
+| old (target only) | 0.5 | 96.7% [90.7, 98.9] | 50% (35-69) | 0 (never says wrong words) | - | 3.3% |
+| new (say any) | 0.5 | 96.7% [90.7, 98.9] | 50% (35-69) | 2.24 | 95.6% [89.1, 98.3] | 0.0% |
+| new | 0.7 | 94.4% [87.6, 97.6] | 56% (41-73) | 1.13 | 74.4% [64.6, 82.3] | 0.0% |
+| new | 0.9 | 86.7% [78.1, 92.2] | 60% (45-78) | 0.47 | 42.2% [32.5, 52.5] | 8.9% |
+| **new** | **0.95 (default)** | **82.2% [73.1, 88.8]** | **63% (49-81)** | **0.27** | **26.7% [18.6, 36.6]** | **15.6%** |
+| new | 0.99 | 71.1% [61.0, 79.5] | 67% (52-85) | 0.10 | 10.0% [5.4, 17.9] | 26.7% |
+
+Lock frames at threshold 0.95 (air test):
+
+| lock_frames | says target [95% CI] | median % drawn at target | wrong words per drawing | drawings with >= 1 wrong word |
+|---|---|---|---|---|
+| 1 | 82.2% [73.1, 88.8] | 62% | 0.42 | 38.9% [29.5, 49.2] |
+| 3 (default) | 82.2% [73.1, 88.8] | 63% | 0.27 | 26.7% [18.6, 36.6] |
+| 5 | 81.1% [71.8, 87.9] | 64% | 0.23 | 23.3% [15.8, 33.1] |
+
+Reading:
+1. Old vs new: the old lock said the target on 96.7% of drawings at a median 50% drawn (4.8 s). The new 0.95 x 3 rule says it on 82.2% at a median 63% drawn (6.1 s), and never on 16 of 90 drawings. That is the price of a quiet AI: it wins less and later.
+2. The same say-anything rule at 0.5 x 3 would blurt 2.24 wrong words per drawing (95.6% of drawings get at least one). That is why the old 0.5 lock could not simply be made public. The threshold trades early, frequent wins for fewer false shouts.
+3. 0.9 vs 0.95 is not a significant difference at n = 90 (wide, overlapping CIs): 0.95 is a choice for a quieter AI, not a measured optimum.
+4. 3 in a row versus 1 removes about a third of the wrong words (0.42 -> 0.27 per drawing) at no loss in wins (82.2% for both). Going to 5 changes little.
+5. The typical wrong words are the same confident confusions as before (cloud -> moustache, fish -> moustache, sun -> apple).
+- Quick, Draw! test reference (n = 1500, simplified strokes, fraction axis only): at 0.95 x 3 it says the target on 76.2% [74.0, 78.3] with 0.12 wrong words per drawing. Not comparable 1:1 with air (sparser points, one classification covers more ink).
+- Sanity check: the replay with L = 1 says the target on every drawing whose finished-drawing classification is correct and confident (0 exceptions, all thresholds, air and QD).
+- Caveats (from the file): these are FINISHED drawings replayed with no human racing, so the rates are an upper bound on AI wins and on wrong words heard in a live round; a real drawer can react to a wrong shout; the cadence is one classification per raw point, so live streaks can need slightly more ink (pen-down backfill, 3 points per classification); `data/air_rounds/` is deliberately not mixed in; n = 90, read the CIs.
+
+### What it means for the existing results
+- The Day 7 calibration numbers at 0.5 (97.7% selective accuracy, 95.6% coverage on air) describe single classifications of finished drawings and stay valid as such. The game no longer uses 0.5.
+- The Day 7 finding "80/90 drawings are confidently wrong at some prefix (p >= 0.5)" is why the say rule needs 3 in a row and a high threshold. This replay is the first measurement of how often the 3-frame rule itself still says a wrong word: at 0.95 x 3, 26.7% of the finished drawings get at least one wrong word (24.4% before the right one). That answers the Day 7 "not measured", for finished drawings only.
+- The Day 3-5 live rounds, including the 11/13 voice rounds, used the old rule and a hidden AI (the AI never said anything wrong). They are NOT comparable with new rounds, where wrong AI words are public and help the human side. The 11/13 number stays a plausibility check from a different experiment.
+- The two-screen and call-mode sections above talk about a lock at p >= 0.5. With the new default the AI says words at 0.95; `--threshold 0.5` gives the old lock threshold (but the AI then also says wrong words).
+
+### UI design decisions (`airdraw/ui/game_view.py`, `theme.py`, `anim.py`)
+- Layout: versus bar with pips to first-to-N, AI panel (robot avatar, certainty meter without a label, said words with wrong ones struck through), human panel (the guesser's video tile in call mode, a speaking ring, guess bubbles, green on correct), big drawing stage. Scenes: title, intro 3-2-1, result splash with confetti, match end.
+- One renderer for all modes (local, two-screen, call): the shared window and the laptop window are the same `GameView`, so there is no mode-specific look to keep leak-safe.
+- Leak safety by whitelist: `game_view_args` in `play.py` is the only way inputs reach `GameView`: strokes, `Game.public_round_info` (a copy, with the match score instead of the session totals), `Match.public`, the whitelisted voice fields, human guesses (correct ones never while playing), names, countdown, key bar and the threshold as a constant. Never `game.info()`, the target, the deck, classifier guesses or probabilities. Public on purpose: said AI words and a bare top-1 confidence (the certainty meter).
+- The drawer's word goes to a private window (`render_word_card`), never to the shared one. Shown in local / two-screen play and in call role draw; closed in call role guess.
+- Rendering cost: Pillow renders text and shapes once into cached BGRA sprites, numpy blits them per frame.
+
+### Match structure (`airdraw/game/match.py`, flow in `airdraw/game/session_ui.py`)
+First to N points (`--first-to`, default 5, 0 = endless): intro (3-2-1, "Round 4 - Ben draws, Anna guesses"), round, result, intro, ...; match end; the next request starts match 2. The match has its own team score (reset each match); session totals stay in `Game` / `CallSession` and the logs. Pure Python, tested in `tests/test_match.py` and `tests/test_session_ui.py`.
+
+### Sound (`airdraw/ui/sound.py`, `scripts/tools/make_sounds.py`, `assets/sounds/`)
+- Synthesised WAVs (no downloads, no licences), played with stdlib `winsound`, one at a time, with priorities so a tick cannot cut a win jingle.
+- Problem: in call mode the partner's voice reaches us through WASAPI loopback, which also captures OUR beeps digitally (and the mic hears the speakers), so a jingle could be transcribed as a guess. Fix: `VoiceListener.duck(duration_ms)` mutes the VAD while a sound plays plus a 120 ms tail (`DUCK_TAIL_MS`), capped so a bad duration cannot mute the voice for long.
+- Design choice: an utterance already in progress is FROZEN, not cut. The audio keeps being appended but does not extend the speech or the hangover, and a word that spans a beep stays one utterance. Reason: losing a real guess spoken over a beep is worse than a little extra audio. Muted frames outside speech do not start an utterance, update the noise floor or enter the pre-roll.
+- Tested in `tests/test_vad.py` and `tests/test_sound.py` with synthetic audio.
+
+### Smoke-run numbers (preliminary: single short runs on one machine, `--max-seconds`)
+| run | what | result (median / p95 ms) |
+|---|---|---|
+| local game UI | render stage | 4.3 median (classic render: 6.1) |
+| local game UI | `render_game` | 1.6 / 5.1 |
+| call mode game UI | `render_game` | 4.2 / 8.1 |
+| both | loop | about 28-29 fps |
+
+Not a controlled comparison (different sessions, hand and camera state); it only says the new window is not more expensive than the old one. The loop fps is the camera period, as before.
+
+### Offline render benchmark (`scripts/bench/bench_game_view.py` -> `results/latency/game_view_bench.md`, `.csv`)
+1280x720, `cv2.setNumThreads(1)`, 600 timed renders per case after a 30-frame warm-up, 2 full runs (median ms, run 1 / run 2; p95 in the file). Preliminary: one machine, synthetic inputs, no camera or hand tracker running.
+
+| case | view | median ms (run 1 / run 2) | p95 ms (run 1 / run 2) |
+|---|---|---|---|
+| old guesser view, cached, canvas, growing strokes | old | 0.713 / 0.646 | 1.331 / 1.144 |
+| old guesser view, cached, 640x480 camera | old | 0.746 / 0.860 | 1.073 / 1.042 |
+| old `render_guesser_view`, uncached, canvas | old | 7.778 / 8.176 | 13.817 / 14.262 |
+| old `render_guesser_view`, uncached, camera | old | 2.746 / 2.528 | 3.434 / 3.186 |
+| GameView idle (inputs unchanged) | new | 0.138 / 0.138 | 0.210 / 0.232 |
+| GameView playing, canvas, growing strokes | new | 2.727 / 2.482 | 3.920 / 3.218 |
+| GameView playing, camera | new | 1.558 / 1.540 | 2.005 / 2.174 |
+| GameView camera + guesser tile + `ai_conf` + voice level changing | new | 3.116 / 3.109 | 4.503 / 4.538 |
+| GameView 0-400 ms after a new wrong AI word | new | 3.333 / 2.932 | 4.077 / 3.981 |
+| GameView result scene, first 2 s (confetti), camera + tile | new | 6.064 / 5.814 | 7.215 / 6.919 |
+
+Reading: an idle frame costs 0.14 ms because unchanged panels are cached. A normal playing frame costs 1.5-3.3 ms and the busiest scene (confetti) about 6 ms, all within one 33 ms camera period. The new view is MORE expensive than the old CACHED guesser view (0.7 ms) per frame, because it draws a richer scene; it is cheaper than the old uncached renderer on a canvas (7.8 ms). Run-to-run spread of the medians is 0-14%, so differences below that are noise. This does not include the laptop-side window, the private word card or the debug dashboard.
+
+### Side fix
+`scripts/report/make_charts.py`: the latency globs matched several files once more run tags existed (the assert failed). The pattern now requires the run stamp right after the backend.
+
+### New tests
+`test_game_view.py`, `test_match.py`, `test_session_ui.py`, `test_theme.py`, `test_anim.py`, `test_sound.py`, `test_say_rule.py`, plus additions to `test_game.py`, `test_vad.py`, `test_call_mode.py`, `test_two_screen*.py`. pytest runs them (installed in the venv, not in `requirements.txt`).
+
+### Not verified
+- A real WhatsApp call with the game window as the shared window.
+- A real second monitor (`--two-screen` with the game UI).
+- Real speech with the sounds on: whether the 120 ms duck tail is enough for output latency and room echo (tested only with synthetic audio).
+- The role-guess webcam tile when WhatsApp holds the camera.
+- Nobody has listened to the synthesised sounds (volume, whether they are annoying over a call).
+- Live rounds under the new rule (no human-vs-AI numbers yet; the replay above is an upper bound for the AI side).

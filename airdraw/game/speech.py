@@ -34,7 +34,12 @@ Result dicts on `results` (see VoiceListener.poll):
   audio_ms (utterance length incl. pre-roll/hangover), rms (mean speech rms), gen (listening
   generation, bumped by every resume(): results from an older round can be ignored),
   no_speech_prob, avg_logprob, rejected_text (segments dropped as no-speech, see NO_SPEECH_MAX),
-  cut (True when the 4 s max length forced the split).
+  cut (True when the 4 s max length forced the split), ducked_ms (audio inside the utterance that fell in
+  a duck window, 0.0 normally).
+
+VoiceListener.duck(duration_ms) mutes the VAD while our own sound effects play (they reach loopback
+capture digitally and the mic through the speakers): see duck() and EnergyVAD for the exact semantics;
+`duck_count`, `ducked_frames`, `ducked_ms` count what was muted.
 """
 from __future__ import annotations
 
@@ -61,6 +66,10 @@ DEFAULT_DOWNLOAD_ROOT = MODELS / "whisper"
 # MAX_NEW_TOKENS caps a runaway repetition loop; a spoken guess (<= 4 s) is far shorter.
 NO_SPEECH_MAX = 0.6
 MAX_NEW_TOKENS = 32
+# VoiceListener.duck: extra mute after the sound effect (output latency + room echo), and a cap on one
+# duck so a bad duration can never mute the voice for long (windows are absolute times: they expire).
+DUCK_TAIL_MS = 120.0
+MAX_DUCK_MS = 5000.0
 
 
 # --------------------------------------------------------------------------- VAD (pure numpy)
@@ -76,6 +85,19 @@ class EnergyVAD:
     - `preroll_ms` of audio before the start is kept (word onsets are quiet);
     - utterances with less than `min_speech_ms` of voiced frames are dropped (clicks, taps);
     - an utterance reaching `max_ms` is emitted as is (cut=True) and a new one starts at once.
+
+    Ducking (`feed(..., muted=True)`, driven by VoiceListener.duck while our own sound effects play):
+    - not in speech: a muted frame cannot start an utterance (the start counter is reset), does not
+      update the noise floor and is not kept as pre-roll (the pre-roll is cleared, so a beep never
+      leaks into the next utterance's pre-roll);
+    - in speech (the utterance started BEFORE the duck): the utterance is FROZEN, not cut: the frame's
+      audio is appended (the partner may be saying the answer over our beep; losing a real guess is
+      worse than some extra audio), but it neither extends the speech (no voiced count, no t_end
+      update) nor advances the hangover. After the window the normal voiced/hangover logic resumes, so
+      a word spanning the beep stays one utterance. `max_ms` still bounds it. At emit, muted frames
+      count towards `min_speech_ms`, so a word started just before the beep is not dropped as a click.
+    - `ducked_frames` counts muted frames (cumulative, not cleared by reset()); utterances carry
+      `ducked_ms` (muted audio inside them).
     """
 
     def __init__(self, sr=SR, frame=FRAME, start_ratio=3.0, stop_ratio=1.8, min_start_rms=0.006,
@@ -91,6 +113,7 @@ class EnergyVAD:
         self.min_voiced = max(1, round(min_speech_ms / self.frame_ms))
         self.max_frames = max(1, round(max_ms / self.frame_ms))
         self.noise_init = noise_init
+        self.ducked_frames = 0  # cumulative muted frames (never reset)
         self.reset()
 
     def reset(self, keep_noise=True):
@@ -104,6 +127,7 @@ class EnergyVAD:
         self._voiced = 0
         self._silent = 0
         self._rms_sum = 0.0
+        self._ducked = 0  # muted frames inside the current utterance
         self._t_start = self._t_last_voiced = 0.0
 
     @property
@@ -114,7 +138,9 @@ class EnergyVAD:
     def stop_thr(self):
         return max(self.stop_ratio * self.noise, self.min_stop_rms)
 
-    def feed(self, frame: np.ndarray, t: float) -> list[dict]:
+    def feed(self, frame: np.ndarray, t: float, muted: bool = False) -> list[dict]:
+        if muted:
+            return self._feed_muted(frame, t)
         rms = float(np.sqrt(np.mean(np.square(frame, dtype=np.float64))))
         self.level = rms
         out = []
@@ -153,15 +179,32 @@ class EnergyVAD:
             self.in_speech, self._t_start, self._t_last_voiced = True, t, t  # keep listening
         return out
 
+    def _feed_muted(self, frame: np.ndarray, t: float) -> list[dict]:
+        """One frame inside a duck window (see the class docstring)."""
+        self.ducked_frames += 1
+        self.level = 0.0
+        if not self.in_speech:
+            self._above = 0
+            self._pre.clear()
+            return []
+        self._frames.append(frame)
+        self._ducked += 1
+        if len(self._frames) >= self.max_frames:
+            out = self._emit(cut=True)
+            self.in_speech, self._t_start, self._t_last_voiced = True, t, t  # keep listening
+            return out
+        return []
+
     def _emit(self, cut: bool) -> list[dict]:
-        frames, voiced, rms_sum = self._frames, self._voiced, self._rms_sum
+        frames, voiced, rms_sum, ducked = self._frames, self._voiced, self._rms_sum, self._ducked
         t_start, t_end = self._t_start, self._t_last_voiced
-        self._frames, self._voiced, self._rms_sum, self._silent = [], 0, 0.0, 0
+        self._frames, self._voiced, self._rms_sum, self._silent, self._ducked = [], 0, 0.0, 0, 0
         self.in_speech = False
-        if voiced < self.min_voiced:
+        if voiced == 0 or voiced + ducked < self.min_voiced:
             return []
         return [dict(audio=np.concatenate(frames).astype(np.float32), t_start=t_start, t_end=t_end,
-                     speech_ms=voiced * self.frame_ms, rms=rms_sum / voiced, cut=cut)]
+                     speech_ms=voiced * self.frame_ms, rms=rms_sum / voiced, cut=cut,
+                     ducked_ms=ducked * self.frame_ms)]
 
 
 # --------------------------------------------------------------------------- audio helpers
@@ -209,13 +252,14 @@ class VoiceListener:
     set_source("mic" | "loopback") switches the audio source at runtime and keeps the model.
     pause()/resume(): listen only while a round is playing; paused audio is dropped in the callback.
     poll() returns the finished results (non-blocking).
+    duck(duration_ms) mutes the VAD while one of our sound effects plays (call it from the game loop).
     transcribe_file()/transcribe() go through the same model synchronously (tests, benchmarks).
     """
 
     def __init__(self, model_size="tiny.en", categories=(), cpu_threads=2, device=None,
                  download_root=DEFAULT_DOWNLOAD_ROOT, beam_size=1, vad: EnergyVAD | None = None,
                  max_pending=4, verbose=True, no_speech_max=NO_SPEECH_MAX, max_new_tokens=MAX_NEW_TOKENS,
-                 source="mic"):
+                 source="mic", duck_tail_ms=DUCK_TAIL_MS, max_duck_ms=MAX_DUCK_MS, clock=time.perf_counter):
         if source not in ("mic", "loopback"):
             raise ValueError(f"source must be 'mic' or 'loopback', got {source!r}")
         self.source = source
@@ -255,6 +299,13 @@ class VoiceListener:
         self._cap_thread: threading.Thread | None = None  # loopback reader (one per capture)
         self._cap_stop = threading.Event()
         self._reset_noise = False  # set_source: the next VAD reset also forgets the noise floor
+        # duck(): mute windows [start, end] in capture-clock seconds (the clock of the frame timestamps)
+        self._clock = clock
+        self.duck_tail_ms = float(duck_tail_ms)
+        self.max_duck_ms = float(max_duck_ms)
+        self._duck_lock = threading.Lock()
+        self._duck_windows: list[tuple[float, float]] = []
+        self.duck_count = 0
 
     # ---------------------------------------------------------------- model
     def load(self):
@@ -480,6 +531,8 @@ class VoiceListener:
         for th in self._threads:
             th.join(timeout=5)
         self._threads = []
+        with self._duck_lock:
+            self._duck_windows = []
 
     def pause(self):
         """Stop listening (audio is dropped in the callback; a half-heard utterance is discarded)."""
@@ -507,13 +560,65 @@ class VoiceListener:
             except queue.Empty:
                 return out
 
+    # ---------------------------------------------------------------- ducking (our own sound effects)
+    def duck(self, duration_ms: float, now: float | None = None) -> tuple[float, float]:
+        """Mute voice activity detection while one of our sound effects plays.
+
+        Frames whose capture time falls in [now, now + duration_ms + duck_tail_ms] cannot start or
+        extend an utterance and do not update the noise floor (EnergyVAD.feed(muted=True); an utterance
+        already in progress is frozen, not discarded: see EnergyVAD). `now` defaults to the listener's
+        clock (time.perf_counter, the same clock as the frame timestamps). Overlapping calls merge into
+        one window (max of the end times, never shortened). Windows are absolute times capped at
+        `max_duck_ms`, so they expire by themselves: they survive pause/resume/set_source/gen bumps
+        (a beep played right before resume() stays muted) but can never mute a later round.
+        Thread-safe, O(1)-ish, never blocks the audio thread for more than a list scan. Returns the
+        (start, end) window this call covers.
+        """
+        now = self._clock() if now is None else float(now)
+        dur = min(max(0.0, float(duration_ms)), self.max_duck_ms)
+        start, end = now, now + (dur + self.duck_tail_ms) / 1000.0
+        with self._duck_lock:
+            self.duck_count += 1
+            # frames up to ~2 s old may still be queued: keep their windows until then
+            keep = [w for w in self._duck_windows if w[1] >= now - 2.0]
+            merged = []
+            for s, e in keep:
+                if s <= end and start <= e:  # overlap: merge
+                    start, end = min(s, start), max(e, end)
+                else:
+                    merged.append((s, e))
+            merged.append((start, end))
+            self._duck_windows = merged
+        return start, end
+
+    def is_ducked(self, t: float | None = None) -> bool:
+        """True if capture time `t` (default: now) lies inside a duck window."""
+        t = self._clock() if t is None else t
+        with self._duck_lock:
+            return any(s <= t <= e for s, e in self._duck_windows)
+
+    @property
+    def ducked_frames(self) -> int:
+        """Audio frames muted by duck() so far (cumulative)."""
+        return self.vad.ducked_frames
+
+    @property
+    def ducked_ms(self) -> float:
+        return self.vad.ducked_frames * self.vad.frame_ms
+
     @property
     def level(self) -> float:
-        return self.vad.level if self.listening else 0.0
+        """Input rms for the UI meter; 0.0 while not listening or ducked (our own beep is not 'voice')."""
+        if not self.listening or (self._duck_windows and self.is_ducked()):
+            return 0.0
+        return self.vad.level
 
     @property
     def in_speech(self) -> bool:
-        return self.listening and self.vad.in_speech
+        """For the UI 'speaking' ring: False while ducked, even if an utterance is frozen inside the VAD."""
+        if not (self.listening and self.vad.in_speech):
+            return False
+        return not (self._duck_windows and self.is_ducked())
 
     def _callback(self, indata, frames, time_info, status):  # PortAudio thread: keep it minimal
         if status:
@@ -535,20 +640,28 @@ class VoiceListener:
                 continue
             if not self.listening or gen != self.gen:
                 continue
-            if self.mic_sr != SR:
-                block = resample(block, self.mic_sr)
-            buf = np.concatenate([buf, block]) if len(buf) else block
-            n = len(buf) // FRAME
-            for i in range(n):
-                # time of this frame's last sample (t = arrival of the block's last sample)
-                t_f = t - (len(buf) - (i + 1) * FRAME) / SR
-                for utt in self.vad.feed(buf[i * FRAME:(i + 1) * FRAME], t_f):
-                    utt["gen"] = gen
-                    try:
-                        self._utt_q.put_nowait(utt)
-                    except queue.Full:
-                        self.n_dropped_utts += 1
-            buf = buf[n * FRAME:]
+            buf = self._process_block(buf, t, block, gen)
+
+    def _process_block(self, buf: np.ndarray, t: float, block: np.ndarray, gen: int) -> np.ndarray:
+        """Resample a captured block, cut it into 30 ms frames, feed the VAD (muted inside duck windows)
+        and queue finished utterances. Returns the leftover samples. VAD thread only."""
+        if self.mic_sr != SR:
+            block = resample(block, self.mic_sr)
+        buf = np.concatenate([buf, block]) if len(buf) else block
+        n = len(buf) // FRAME
+        with self._duck_lock:  # snapshot: duck() may replace the list from the game loop
+            windows = self._duck_windows
+        for i in range(n):
+            # time of this frame's last sample (t = arrival of the block's last sample)
+            t_f = t - (len(buf) - (i + 1) * FRAME) / SR
+            muted = bool(windows) and any(s <= t_f <= e for s, e in windows)
+            for utt in self.vad.feed(buf[i * FRAME:(i + 1) * FRAME], t_f, muted=muted):
+                utt["gen"] = gen
+                try:
+                    self._utt_q.put_nowait(utt)
+                except queue.Full:
+                    self.n_dropped_utts += 1
+        return buf[n * FRAME:]
 
     def _transcribe_loop(self):
         try:
@@ -577,5 +690,5 @@ class VoiceListener:
                          rejected_text="", no_speech_prob=None, avg_logprob=None, error=str(e))
             r.update(t_speech_start=utt["t_start"], t_speech_end=utt["t_end"],
                      t_done=time.perf_counter(), rms=utt["rms"], gen=utt["gen"], cut=utt["cut"],
-                     speech_ms=utt["speech_ms"])
+                     speech_ms=utt["speech_ms"], ducked_ms=utt.get("ducked_ms", 0.0))
             self.results.put(r)

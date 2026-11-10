@@ -215,6 +215,17 @@ class CallSession:
         """Pause the auto-flow without counting a `p` press (failed automatic swap, forced swap)."""
         self.paused, self.next_at = True, None
 
+    def cancel_countdown(self):
+        """Stop a running countdown WITHOUT pausing the auto-flow (--ui game: the match is decided, so no
+        next round starts by itself). The pending swap is kept: the next round (a new match, `n`) still
+        swaps roles first. Counts nothing."""
+        self.next_at = None
+
+    @property
+    def swap_pending(self) -> bool:
+        """A round ended and no swap happened since (the auto path swaps before the next round)."""
+        return self._swap_pending
+
     def toggle_pause(self, now_ms: float, game=None) -> bool:
         """`p`: pause / resume the auto-flow. Resuming after a finished round restarts the full countdown.
         Returns the new paused state (always False, nothing changed, when the auto-flow is off)."""

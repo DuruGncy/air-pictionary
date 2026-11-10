@@ -11,16 +11,22 @@ ends as "time_up" (nobody scores) when the time runs out. With a positive durati
 the same as before the untimed rule; only the extra keys `timed`, `elapsed`, `score_humans` (info)
 and `timed` (round record) were added.
 
-AI win rule ("only guess when reasonably sure"): the target must be the top-1 guess with
-p >= `threshold` for `lock_frames` CONSECUTIVE classifications. Any classification that does not
-qualify resets the streak. One lucky frame is not enough; this is the simple, pre-calibration
-version of the Day 5/6 confidence work.
+AI "says a word" like a real player: a label is SAID once it is the top-1 guess with
+p >= `threshold` (inclusive, default 0.95) for `lock_frames` CONSECUTIVE classifications, for ANY
+label. The streak follows the current top-1 label: same label at p >= threshold -> +1; a different
+top-1 label at p >= threshold -> restarts at 1 for that label; p < threshold or an empty
+classification -> 0. Each label is said at most once per round (a wrong word is not repeated while
+the AI keeps believing it). A said word is recorded in `ai_said` as
+{"label", "t_ms" (since round start), "p", "correct"}. Saying the TARGET is the AI lock: the round
+ends with outcome "ai" and the AI scores. A wrong said word scores nothing and the round goes on.
+With threshold 0.5 and only target labels this is exactly the Day 3-6 lock rule.
 
 All times are in ms on the caller's clock (the app passes frame time).
 
 Two-screen mode: the drawer's screen uses `info()` (knows the word); the guesser's window must use
 `public_round_info()`, which never carries the target or the AI's live guesses while PLAYING.
 `ai_history` (the AI's top-1 over time, compressed to label changes) is revealed only in RESULT.
+Public on purpose: `ai_said` (the words the AI said out loud) and `ai_conf` (a bare top-1 prob).
 """
 from __future__ import annotations
 
@@ -42,8 +48,13 @@ def format_ai_history(history) -> str:
     return ">".join(f"{e['label']}@{e['t_ms'] / 1000:.1f}s" for e in (history or []))
 
 
+def format_ai_said(said) -> str:
+    """Compact one-line form of `ai_said` for CSV: "house@1.2s>cat@3.4s" ("" if empty/None)."""
+    return format_ai_history(said)
+
+
 class Game:
-    def __init__(self, class_names, duration_ms: float = 0, threshold: float = 0.5,
+    def __init__(self, class_names, duration_ms: float = 0, threshold: float = 0.95,
                  lock_frames: int = 3, result_show_ms: float = 3000):
         """`duration_ms` <= 0 (default): untimed rounds; > 0: rounds end as "time_up" after it."""
         if not class_names:
@@ -74,6 +85,10 @@ class Game:
         self.t_start = now_ms
         self.t_end: float | None = None
         self.streak = 0
+        self.streak_label: str | None = None  # top-1 label the current streak counts
+        # Words the AI said this round, in order: {"label", "t_ms", "p", "correct"}; each label once.
+        self.ai_said: list[dict] = []
+        self.ai_conf: float | None = None  # top-1 prob of the latest classification (None if empty)
         self.ai_locked = False
         self.t_first_correct_ms: float | None = None  # relative to round start
         self.n_points_first_correct: int | None = None
@@ -131,15 +146,24 @@ class Game:
         if is_top1 and self.t_first_correct_ms is None:
             self.t_first_correct_ms = t
             self.n_points_first_correct = self.n_points
-        if is_top1 and top1[1] >= self.threshold:
-            self.streak += 1
+        self.ai_conf = None if top1 is None else top1[1]
+        if top1 is not None and top1[1] >= self.threshold:
+            if top1[0] == self.streak_label:
+                self.streak += 1
+            else:
+                self.streak_label, self.streak = top1[0], 1
         else:
-            self.streak = 0
-        if self.streak >= self.lock_frames:
-            self.ai_locked = True
-            self.t_lock_ms = t
-            self.score_ai += 1
-            self._finish(now_ms, "ai")
+            self.streak_label, self.streak = None, 0
+        if self.streak >= self.lock_frames and not any(e["label"] == self.streak_label
+                                                       for e in self.ai_said):
+            correct = self.streak_label == self.target
+            self.ai_said.append({"label": self.streak_label, "t_ms": round(t, 1),
+                                 "p": round(top1[1], 3), "correct": correct})
+            if correct:
+                self.ai_locked = True
+                self.t_lock_ms = t
+                self.score_ai += 1
+                self._finish(now_ms, "ai")
 
     def tick(self, now_ms: float):
         """Call every frame: ends the round on timeout (timed mode only); RESULT returns to IDLE after
@@ -180,6 +204,7 @@ class Game:
             n_classifications=len(self.history), guess_history=list(self.history),
             threshold=self.threshold, lock_frames=self.lock_frames, timed=self.timed,
             ai_history=[dict(e) for e in self.ai_history],
+            ai_said=[dict(e) for e in self.ai_said],
         )
         self.rounds.append(rec)
         self._finished.append(rec)
@@ -229,7 +254,15 @@ class Game:
             "score_friend": self.score_friend,
             "score_humans": self.score_friend,
             "ai_locked": self.ai_locked and self.state == RESULT,
+            "ai_said": self._said_public(),
+            "ai_conf": self.ai_conf if self.state == PLAYING else None,
         }
+
+    def _said_public(self) -> list[dict]:
+        """Copies of `ai_said` without p: [{"label", "t_ms", "correct"}] ([] in IDLE)."""
+        if self.state == IDLE:
+            return []
+        return [{"label": e["label"], "t_ms": e["t_ms"], "correct": e["correct"]} for e in self.ai_said]
 
     def public_round_info(self, now_ms: float) -> dict:
         """Round info that is safe for the GUESSER's screen (two-screen mode).
@@ -247,13 +280,20 @@ class Game:
           ai_locked     True only in RESULT when the AI won
           card_no       card number to look up on the card sheet (None when no deck is used);
                         a number only, never the word
+          ai_said       words the AI said this round: [{"label", "t_ms", "correct"}] (copies, no p);
+                        [] in IDLE. Deliberately public: the guesser hears what the AI says. While
+                        PLAYING every entry has correct=False (saying the target ends the round in
+                        the same update, so a correct entry only exists in RESULT).
+          ai_conf       top-1 probability of the latest classification while PLAYING (float, no
+                        label); None in IDLE/RESULT or when nothing was classified (or it was empty)
         Only in RESULT (the keys are ABSENT otherwise, not None):
           target        the word
           ai_label      the AI's locked label if result == "ai", else None
           ai_history    copy of `ai_history` (list of {"t_ms", "label", "p", "p_max"})
 
         While PLAYING there is no target key, no value equal to the target, and nothing from the
-        AI's live guesses (no labels, no probabilities). IDLE reveals nothing either.
+        AI's live guesses except the two public fields above (said wrong words, a bare top-1
+        confidence). IDLE reveals nothing either.
         """
         base = self.info(now_ms)
         dur = base["duration"]
@@ -274,6 +314,8 @@ class Game:
             "score_humans": base["score_humans"],
             "ai_locked": base["ai_locked"],
             "card_no": self.card_no if self.state != IDLE else None,
+            "ai_said": base["ai_said"],
+            "ai_conf": base["ai_conf"],
         }
         if self.state == RESULT:
             out["target"] = self.target

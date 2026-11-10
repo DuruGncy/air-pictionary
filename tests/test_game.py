@@ -8,7 +8,7 @@ from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game  # noqa: E402
 
 NAMES = ["cat", "dog", "sun", "house"]
 INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
-             "score_friend", "score_humans", "ai_locked"}
+             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf"}
 
 
 def _game(**kw):
@@ -226,6 +226,159 @@ def test_timed_info_extra_keys():
     i = g.info(21_000)
     assert i["result"] == "time_up" and i["elapsed"] == 20.0 and i["time_left"] == 0.0
     assert g.rounds[-1]["timed"] is True
+
+
+# ---------------------------------------------------------------- AI says words (any label)
+def _other(g, k=0):
+    return [n for n in NAMES if n != g.target][k]
+
+
+def _said(g, label, p=0.97):  # `label` top-1 with prob p
+    return [(label, p), ("zzz", 0.01)]
+
+
+def test_default_threshold_is_095():
+    g = Game(NAMES)
+    assert g.threshold == 0.95 and g.lock_frames == 3
+
+
+def test_wrong_word_said_once_round_continues():
+    g = _game(threshold=0.95)
+    w = _other(g)
+    for t in (100, 200):
+        g.update(t, _said(g, w), 10)
+    assert g.ai_said == []
+    g.update(300, _said(g, w, 0.99), 10)
+    assert g.state == PLAYING and g.result is None and g.score_ai == 0 and not g.ai_locked
+    assert g.ai_said == [{"label": w, "t_ms": 300.0, "p": 0.99, "correct": False}]
+    for t in range(400, 1500, 100):          # keeps believing it: not said again
+        g.update(t, _said(g, w), 10)
+    assert len(g.ai_said) == 1 and g.state == PLAYING
+    # it goes away and comes back confidently: still not repeated
+    g.update(1600, _said(g, _other(g, 1)), 10)
+    for t in (1700, 1800, 1900):
+        g.update(t, _said(g, w), 10)
+    assert [e["label"] for e in g.ai_said] == [w] and g.t_lock_ms is None
+    # then the target: the round ends exactly like the old lock
+    for t in (2000, 2100, 2200):
+        g.update(t, _said(g, g.target), 12)
+    assert g.state == RESULT and g.result == "ai" and g.score_ai == 1 and g.t_lock_ms == 2200
+    assert [(e["label"], e["correct"]) for e in g.ai_said] == [(w, False), (g.target, True)]
+    r = g.rounds[-1]
+    assert r["ai_said"] == g.ai_said and r["ai_said"] is not g.ai_said
+    assert r["ai_said"][1] == {"label": g.target, "t_ms": 2200.0, "p": 0.97, "correct": True}
+    assert r["outcome"] == "ai" and r["t_lock_ms"] == 2200 and r["threshold"] == 0.95
+
+
+def test_label_switch_restarts_streak():
+    g = _game(threshold=0.9, lock_frames=3)
+    a, b = _other(g, 0), _other(g, 1)
+    g.update(100, _said(g, a), 1)
+    g.update(200, _said(g, a), 2)
+    g.update(300, _said(g, b), 3)       # other confident top-1: streak 1 for b
+    assert g.streak == 1 and g.streak_label == b
+    g.update(400, _said(g, b), 4)
+    assert g.ai_said == []
+    g.update(500, _said(g, b), 5)
+    assert [e["label"] for e in g.ai_said] == [b] and g.ai_said[0]["t_ms"] == 500.0
+    # switching away from the target also restarts it
+    g.update(600, _said(g, g.target), 6)
+    g.update(700, _said(g, g.target), 7)
+    g.update(800, _said(g, a), 8)
+    g.update(900, _said(g, g.target), 9)
+    g.update(1000, _said(g, g.target), 10)
+    assert g.state == PLAYING
+    g.update(1100, _said(g, g.target), 11)
+    assert g.result == "ai" and g.t_lock_ms == 1100
+
+
+def test_dip_below_threshold_or_empty_resets():
+    g = _game(threshold=0.95, lock_frames=3)
+    w = _other(g)
+    g.update(100, _said(g, w), 1)
+    g.update(200, _said(g, w), 2)
+    g.update(300, _said(g, w, 0.949), 3)   # dip below -> 0
+    assert g.streak == 0 and g.streak_label is None
+    g.update(400, _said(g, w), 4)
+    g.update(500, [], 0)                  # empty -> 0
+    assert g.streak == 0 and g.ai_conf is None
+    g.update(600, _said(g, w), 4)
+    g.update(700, _said(g, w), 4)
+    assert g.ai_said == []
+    g.update(800, _said(g, w), 4)
+    assert len(g.ai_said) == 1
+
+
+def test_said_threshold_inclusive():
+    g = _game(threshold=0.95, lock_frames=2)
+    w = _other(g)
+    g.update(1, _said(g, w, 0.95), 1)
+    g.update(2, _said(g, w, 0.95), 1)
+    assert g.ai_said[0]["label"] == w and g.state == PLAYING
+    g.update(3, _hit(g, 0.95), 1)
+    g.update(4, _hit(g, 0.95), 1)
+    assert g.result == "ai"
+
+
+def test_said_correct_never_public_while_playing():
+    rng = random.Random(7)
+    for trial in range(200):
+        g = _game(threshold=0.8, lock_frames=rng.randint(1, 3))
+        t = 0
+        while g.state == PLAYING and t < 20_000:
+            t += 100
+            lab = rng.choice(NAMES)
+            g.update(t, [] if rng.random() < 0.1 else [(lab, rng.choice((0.5, 0.8, 0.9, 0.99)))], 5)
+            for info in (g.public_round_info(t), g.info(t)):
+                if info["state"] == PLAYING:
+                    assert all(e["correct"] is False for e in info["ai_said"]), info
+                    assert all(e["label"] != g.target for e in info["ai_said"]), info
+                    assert all(set(e) == {"label", "t_ms", "correct"} for e in info["ai_said"])
+        if g.state == RESULT and g.result == "ai":
+            assert g.public_round_info(t)["ai_said"][-1]["correct"] is True
+
+
+def test_ai_conf_public_no_label():
+    g = _game(threshold=0.95)
+    assert g.public_round_info(0)["ai_conf"] is None   # nothing classified yet
+    w = _other(g)
+    g.update(100, [(w, 0.42), (g.target, 0.3)], 5)
+    pub = g.public_round_info(150)
+    assert pub["ai_conf"] == 0.42 and isinstance(pub["ai_conf"], float)
+    assert g.info(150)["ai_conf"] == 0.42
+    for k in ("target", "ai_label", "ai_history"):
+        assert k not in pub
+    flat = repr(pub)
+    assert w not in flat and g.target not in flat   # no label anywhere (nothing said yet)
+    g.update(200, [], 0)
+    assert g.public_round_info(250)["ai_conf"] is None
+    g.update(300, [(w, 0.5)], 5)
+    g.friend_guessed(400)
+    pub = g.public_round_info(500)
+    assert pub["state"] == RESULT and pub["ai_conf"] is None and pub["ai_said"] == []
+    g.tick(10_000)
+    pub = g.public_round_info(10_000)
+    assert pub["state"] == IDLE and pub["ai_conf"] is None and pub["ai_said"] == []
+
+
+def test_said_resets_with_new_round():
+    g = _game(threshold=0.9)
+    w = _other(g)
+    for t in (100, 200, 300):
+        g.update(t, _said(g, w), 1)
+    assert len(g.ai_said) == 1
+    g.skip(400)
+    assert g.public_round_info(500)["ai_said"] == [{"label": w, "t_ms": 300.0, "correct": False}]
+    g.start(1000, random.Random(5))
+    assert g.ai_said == [] and g.ai_conf is None and g.streak_label is None
+    assert g.rounds[-1]["ai_said"][0]["label"] == w
+
+
+def test_format_ai_said():
+    from airdraw.game.rounds import format_ai_said
+    assert format_ai_said([{"label": "house", "t_ms": 1200.0, "p": 0.97, "correct": False},
+                           {"label": "cat", "t_ms": 3449.0, "p": 0.99, "correct": True}]) == "house@1.2s>cat@3.4s"
+    assert format_ai_said([]) == "" and format_ai_said(None) == ""
 
 
 if __name__ == "__main__":

@@ -319,6 +319,15 @@ class ThreadedCamera(_Reader):
         return True, frame, dict(seq=seq, t_arrival=t_arr, age_ms=(now - t_arr) * 1000.0,
                                  wait_ms=(now - t0) * 1000.0)
 
+    def peek(self):
+        """(newest frame, t_arrival) or None, never blocking and WITHOUT touching the counters
+        (consumed / dropped / duplicates) or the hand-out state: display-only use (the game UI's guesser
+        tile shows the idle webcam in call role guess). The array is the reader's own: do not modify it."""
+        with self._cond:
+            if self._failed or self._seq == 0:
+                return None
+            return self._frame, self._t_arrival
+
     def stats(self) -> dict:
         with self._cond:
             intervals = list(self._intervals)

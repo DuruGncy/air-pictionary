@@ -211,6 +211,14 @@ class ScreenRegionSource(_Reader):
         return True, frame, dict(seq=seq, t_arrival=t_arr, age_ms=(now - t_arr) * 1000.0,
                                  wait_ms=(now - t0) * 1000.0, grab_ms=grab_ms, repeat=repeat)
 
+    def peek(self):
+        """(newest frame, t_arrival) or None: non-blocking, counters untouched (display only, see
+        ThreadedCamera.peek)."""
+        with self._cond:
+            if self._failed or self._seq == 0:
+                return None
+            return self._frame, self._t_arrival
+
     def stats(self) -> dict:
         """ThreadedCamera keys (camera_fps = rate of published grabs) plus grabs, repeats and
         content_fps (rate of grabs whose pixels changed: the call's effective video fps)."""

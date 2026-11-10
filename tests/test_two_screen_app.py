@@ -90,7 +90,8 @@ def _untimed_game():
 def test_csv_columns_appended_in_order():
     old = ["target", "outcome", "duration_ms", "t_first_correct_ms", "t_lock_ms", "frac_points_first_correct",
            "n_points", "top1_final", "p_top1_final", "ai_history"]
-    assert ROUND_CSV_COLS == old + ["drawer", "guesser", "timed"], ROUND_CSV_COLS
+    assert ROUND_CSV_COLS == old + ["drawer", "guesser", "timed", "threshold", "lock_frames",
+                                    "ai_said"], ROUND_CSV_COLS
     assert VOICE_CSV_COLS[:len(ROUND_CSV_COLS)] == ROUND_CSV_COLS
     # call mode: drawer / guesser are not appended twice
     assert CALL_EXTRA_COLS == ["role", "card_no", "auto"]
@@ -158,6 +159,62 @@ def test_csv_ai_history_column():
     write_voice_rounds(path, g.rounds)
     rows = list(csv.DictReader(open(path, encoding="utf-8")))
     assert rows[0]["ai_history"] == f"{other}@1.2s>{g.target}@3.4s", rows[0]
+    # the AI said only the target (other was below the threshold), at the 3rd qualifying frame
+    assert rows[0]["ai_said"] == f"{g.target}@3.6s" == _csv_cell(r, "ai_said")
+    assert rows[0]["threshold"] == "0.5000" and rows[0]["lock_frames"] == "3"
+
+
+def test_csv_ai_said_wrong_then_right():
+    g = _playing_game()
+    other = next(c for c in CATS if c != g.target)
+    for t in (1000.0, 1100.0, 1200.0, 1300.0):   # wrong word said once (at 1.2 s), not repeated
+        g.update(t, [(other, 0.97)], 5)
+    for t in (2000.0, 2100.0, 2200.0):
+        g.update(t, [(g.target, 0.96)], 9)
+    r = g.rounds[-1]
+    assert r["outcome"] == "ai" and [e["correct"] for e in r["ai_said"]] == [False, True]
+    assert _csv_cell(r, "ai_said") == f"{other}@1.2s>{g.target}@2.2s"
+    assert _csv_cell({"ai_said": None}, "ai_said") == ""
+
+
+def test_game_view_local_two_targets_identical_frames():
+    """--ui game local / --two-screen: two rounds with different random words and different live AI guesses
+    give identical GameView inputs (names from Turns, match scores) and identical frames while PLAYING."""
+    from airdraw.game.match import Match
+    from airdraw.game.session_ui import GameFlow
+    from airdraw.ui.game_view import GameView
+    from play import GAME_VIEW_KEYS, game_view_args, key_bar
+    d = Drawing()
+    d.pen_down(((0, 0, 255), 4))
+    for i in range(20):
+        d.add_point(100 + 10 * i, 120 + 3 * i, 1000.0 + i)
+    cam = np.random.default_rng(3).integers(0, 256, (480, 640, 3), dtype=np.uint8)
+    frames, targets = [], []
+    for seed in range(50):  # two seeds that deal different words
+        g = Game(CATS, threshold=0.95, lock_frames=3)
+        m = Match(first_to=3)
+        turns = Turns(["Anna", "Ben"])
+        flow = GameFlow(g, m, turns=turns)
+        flow.request(0.0)
+        g.start(3000.0, random.Random(seed))
+        flow.started(3000.0)
+        if targets and g.target == targets[0]:
+            continue
+        live = [c for c in CATS if c != g.target][seed % 5]
+        g.update(3500.0, [(live, 0.5), (g.target, 0.3)], 20)
+        a = game_view_args(g, m, d, None, [], 4000.0, turns=turns)
+        assert set(a) == set(GAME_VIEW_KEYS)
+        assert a["people"] == dict(drawer="Anna", guesser="Ben") and a["countdown"] is None
+        assert a["keys"] == key_bar("local", auto=False, ui="game")
+        assert g.target not in repr({k: v for k, v in a.items() if k != "strokes"}) and live not in repr(a)
+        frames.append(GameView().render(**a, now_ms=4000.0, size=(960, 540), frame_size=(640, 480),
+                                        camera=cam).copy())
+        targets.append(g.target)
+        if len(frames) == 2:
+            break
+    assert len(frames) == 2 and targets[0] != targets[1]
+    assert np.array_equal(frames[0], frames[1])
+    assert game_view_args(g, m, d, None, [], 4000.0, turns=turns, show_keys=False)["keys"] is None
 
 
 if __name__ == "__main__":

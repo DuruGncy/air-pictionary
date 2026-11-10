@@ -14,6 +14,8 @@ AIR_ROUNDS = DATA / "air_rounds"    # live-round drawings (biased, DEV only)
 MODELS = ROOT / "models"
 RECORDINGS = ROOT / "recordings"
 DOCS_IMG = ROOT / "docs" / "img"
+ASSETS = ROOT / "assets"
+SOUNDS = ASSETS / "sounds"          # synthesised game sounds (scripts/tools/make_sounds.py), committed
 
 RESULTS = ROOT / "results"
 RESULTS_LIVE = RESULTS / "live"                 # play.py: latency_, capture_, rounds_, voice_rounds_<tag>

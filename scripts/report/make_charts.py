@@ -126,8 +126,10 @@ def live(path):
 
 def chart_latency():
     base = "live/latency_debounce3_hyst_mjpg_fps30_threaded_cls_"
-    fa = glob.glob(str(RES / (base + "cnn_28_aug_torch_refprep_*.csv")))
-    fd = glob.glob(str(RES / (base + "threads1_cnn_28_aug_onnx_*.csv")))
+    # [0-9]*: the run stamp must follow the backend directly, so later runs with more tag parts
+    # (_voice_*, _twoscreen, _call, _t95 ...) never match these two Day 6 runs.
+    fa = glob.glob(str(RES / (base + "cnn_28_aug_torch_refprep_[0-9]*.csv")))
+    fd = glob.glob(str(RES / (base + "threads1_cnn_28_aug_onnx_[0-9]*.csv")))
     assert len(fa) == 1 and len(fd) == 1, (fa, fd)
     A, D = live(fa[0]), live(fd[0])
     stages = ["hand_tracking", "preprocess", "cnn", "render", "busy"]
