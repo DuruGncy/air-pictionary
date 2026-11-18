@@ -1,0 +1,5 @@
+variant,file,size_kb,state_dict_kb,qd_test_n,qd_test_top1,qd_test_agree,qd_test_max_abs_logit_diff,air_test_n,air_test_top1,air_test_agree,air_test_max_abs_logit_diff,ops
+torch (.pt),cnn_28_easy.pt,509.0,506.4,30000,0.8035,1.0,0.0,90,0.8,1.0,0.0,
+onnx fp32,cnn_28_easy.onnx,499.8,,30000,0.8035,1.0,6.67572021484375e-06,90,0.8,1.0,4.76837158203125e-06,AveragePool:1 Conv:3 Flatten:1 Gemm:1 MaxPool:3 Relu:3
+onnx int8 dynamic,cnn_28_easy.int8dyn.onnx,134.5,,30000,0.8034333333333333,0.9958666666666667,0.12809371948242188,90,0.8,1.0,0.09002161026000977,Add:4 AveragePool:1 Cast:4 ConvInteger:3 DynamicQuantizeLinear:4 Flatten:1 MatMulInteger:1 MaxPool:3 Mul:8 Relu:3 Reshape:3
+onnx int8 static QDQ,cnn_28_easy.int8.onnx,140.0,,30000,0.8031,0.9910333333333333,2.924274444580078,90,0.8,1.0,0.1688246726989746,AveragePool:1 Conv:3 DequantizeLinear:18 Flatten:1 Gemm:1 MaxPool:3 QuantizeLinear:10

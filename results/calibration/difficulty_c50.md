@@ -1,0 +1,20 @@
+## Optional AI reaction delay (`--ai-delay`): replay (air TEST)
+
+Model `cnn_28_aug_c50`, backend `onnx`. The real `airdraw.game.rounds.Game` with the live say rule (0.95 x 3: top-1 at p >= 0.95 for 3 consecutive classifications) and a reaction delay `say_delay_ms`: the AI decides, then says the word that much later; a new classification with another top-1 (or empty) cancels the pending say, a dip below the threshold of the same label does not. Driven point by point at the saved point times of the frozen air TEST set (n = 150, data/air, report only, nothing tuned on it), `tick(t)` before every classification so a pending say fires at its due time, also across pen-up pauses. Cadence: one classification per new raw point (play.py classifies when the drawing changed, ~1 per camera frame while the pen is down); pen-up pauses add none; pen-down backfill / pen-up tail drop not modelled. Times in seconds since the first point; Wilson 95% CIs; IQR = q1-q3 over the drawings where the target was said.
+
+| delay s | says target [95% CI] | + pending at end (would say after the last point) | says or would say [95% CI] | time to target s, median (IQR) | says or would say at s, median (IQR) | decided at s, median | frac drawn at decision, median (IQR) | wrong words mean | >= 1 wrong [95% CI] | cancelled pending says / drawing | pending at end (any word) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 76.0% [68.6%, 82.1%] | 0 | 76.0% [68.6%, 82.1%] | 7.2 (5.2-10.5) | 7.2 (5.2-10.5) | 7.2 | 74% (54%-88%) | 0.27 | 26.0% [19.6%, 33.6%] | 0.00 | 0 |
+| 1 | 58.0% [50.0%, 65.6%] | 27 | 76.0% [68.6%, 82.1%] | 8.1 (6.2-12.2) | 8.2 (6.2-11.5) | 7.1 | 65% (50%-78%) | 0.15 | 15.3% [10.4%, 22.0%] | 0.12 | 27 |
+| 2 | 44.7% [36.9%, 52.7%] | 47 | 76.0% [68.6%, 82.1%] | 8.9 (7.1-14.2) | 9.2 (7.2-12.5) | 6.9 | 55% (46%-70%) | 0.11 | 11.3% [7.2%, 17.4%] | 0.16 | 47 |
+| 3 | 39.3% [31.9%, 47.3%] | 55 | 76.0% [68.6%, 82.1%] | 9.9 (8.1-15.7) | 10.2 (8.2-13.5) | 6.9 | 54% (45%-66%) | 0.07 | 7.3% [4.1%, 12.7%] | 0.20 | 55 |
+| 4 | 32.0% [25.1%, 39.8%] | 66 | 76.0% [68.6%, 82.1%] | 10.6 (9.0-16.9) | 11.2 (9.2-14.5) | 6.6 | 50% (42%-61%) | 0.04 | 4.0% [1.8%, 8.5%] | 0.23 | 67 |
+| 6 | 21.3% [15.5%, 28.6%] | 82 | 76.0% [68.6%, 82.1%] | 12.6 (10.8-16.3) | 13.2 (11.2-16.5) | 6.6 | 46% (36%-55%) | 0.03 | 2.7% [1.0%, 6.7%] | 0.24 | 83 |
+
+Sanity: delay 0 = the say_any 0.95 x 3 air row of `say_rule.md` (says target 114/150, time median 7.2 s, wrong words 0.27): PASS.
+
+Columns: 'says target' = said before the finished drawing ends; 'pending at end' = decided on the target but the drawing ended within the delay; 'time to target' is over the drawings where it was said in time only (survivor bias: long delays drop the drawings that end soon after the decision, so this median understates the delay's effect); 'says or would say at' adds the due time of the pending-at-end target (decided + delay), the live-relevant time if the drawer simply stays; 'decided at' = when the AI made up its mind (said-in-time drawings).
+
+**Reading:** a delay moves the AI's say later by about the delay itself, but not exactly: during the delay the drawing goes on, and a new top-1 cancels the decided word (the AI 'changes its mind'), which can cost it the target (if the target is cancelled and never re-armed) or save it a wrong word (a wrong word is cancelled before it is said). The time to target is measured from the first point, so it already includes the delay.
+
+**Caveats:** (a) FINISHED drawings, no human racing: live the human can win during the delay, which is the point of the delay, so these are the AI's upper bounds per drawing; (b) a say still pending after the last point is counted separately ('would say after the last point'): live the drawer would still be there (and might keep drawing), the replay just ends; (c) the drawer cannot react to the AI here (live a wrong word or the thinking dots may change how they draw); (d) n = 90 air drawings: read the CIs; (e) cadence as stated above (one classification per raw point); (f) the delay is an optional setting (`--ai-delay`), not a difficulty level; no live rounds with it, nothing here is verified live.

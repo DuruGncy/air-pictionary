@@ -36,7 +36,7 @@ from airdraw.ml.dataset import load_air, predict  # noqa: E402
 from airdraw.ml.models import load_model  # noqa: E402
 from airdraw.ml.seq import encode  # noqa: E402
 from airdraw.ml.strokes import prepare  # noqa: E402
-from airdraw.paths import AIR, AIR_ROUNDS, MODELS, QUICKDRAW, RESULTS_AIR_EVAL  # noqa: E402
+from airdraw.paths import AIR, AIR_ROUNDS, MODELS, QUICKDRAW, RESULTS_AIR_EVAL, rel  # noqa: E402
 from airdraw.stats import wilson  # noqa: E402
 from airdraw.tracking.filters import smooth_strokes  # noqa: E402
 
@@ -268,7 +268,7 @@ def main():
         if test_sel:
             print(f">>> TEST with {selected}: top-1 {pct(test_sel['top1'])} "
                   f"[{pct(test_sel['top1_lo'])}, {pct(test_sel['top1_hi'])}], gap {test_sel['gap_pp']:+.1f} pp")
-    print(f"\nwrote {per_path}\n      {sum_csv}\n      {sum_md}")
+    print(f"\nwrote {rel(per_path)}\n      {rel(sum_csv)}\n      {rel(sum_md)}")
 
 
 if __name__ == "__main__":

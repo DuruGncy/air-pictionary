@@ -28,3 +28,15 @@ RESULTS_STT = RESULTS / "stt"                   # bench_stt
 RESULTS_LATENCY = RESULTS / "latency"           # bench_latency, export_onnx
 RESULTS_CALIBRATION = RESULTS / "calibration"   # calibration
 RESULTS_REMOTE = RESULTS / "remote"             # bench_remote_tracking (screen-region capture of a video call)
+
+
+def rel(path) -> str:
+    """Repo-relative path with forward slashes if inside the repo, else the unchanged string.
+
+    Use it when a path is WRITTEN into a results file or log, so no machine-specific absolute path leaks.
+    """
+    p = Path(path)
+    try:
+        return p.resolve().relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        return str(path)

@@ -19,9 +19,11 @@ from airdraw.game.call import DRAW, GUESS, CallSession  # noqa: E402
 from airdraw.game.deck import Deck  # noqa: E402
 from airdraw.game.match import INTRO, MATCH_END, PLAYING as M_PLAYING, RESULT as M_RESULT, TITLE, Match  # noqa: E402
 from airdraw.game.rounds import PLAYING, Game  # noqa: E402
-from airdraw.game.session_ui import (LOCAL, GameFlow, GuesserTile, SoundCues, call_names, human_entry,  # noqa: E402
-                                     human_said_view, place_word_window, tile_frame, tile_source)
+from airdraw.game.session_ui import (LOCAL, STRIP_H, CallViews, GameFlow, GuesserTile, SoundCues,  # noqa: E402
+                                     call_names, compose_call_views, human_entry, human_said_view,
+                                     place_word_window, tile_frame, tile_source, word_owner)
 from airdraw.game.turns import Turns  # noqa: E402
+from airdraw.ui.game_view import render_word_strip  # noqa: E402
 from play import GAME_KEY_BAR, KEY_ACTIONS, KEY_BAR, key_bar, play_sounds  # noqa: E402
 
 CATS = read_categories()
@@ -391,17 +393,102 @@ def test_place_word_window_avoids_shared_window():
 def test_game_key_bar_and_classic_bar_unchanged():
     assert all(KEY_ACTIONS[ord(k)] == a for k, a, _, _ in GAME_KEY_BAR)
     assert KEY_ACTIONS[ord("d")] == "ui:debug" and not any(k == "d" for k, *_ in KEY_BAR)
+    # "l: AI level" (difficulty levels) in every role of the game bar; the classic bar below is unchanged
     assert key_bar(DRAW, ui="game") == ["n: next round", "x: skip", "y: guessed it", "r: swap roles", "p: pause",
-                                        "u: undo", "c: clear", "w: camera", "h: hide keys", "q: quit"]
+                                        "u: undo", "c: clear", "w: camera", "l: AI level", "h: hide keys", "q: quit"]
     assert key_bar(GUESS, ui="game") == ["n: next round", "x: skip", "y: guessed it", "r: swap roles",
-                                         "p: pause", "h: hide keys", "q: quit"]
+                                         "p: pause", "l: AI level", "h: hide keys", "q: quit"]
     assert key_bar(LOCAL, auto=False, ui="game") == ["n: next round", "x: skip", "y: guessed it", "u: undo",
-                                                     "c: clear", "h: hide keys", "q: quit"]
+                                                     "c: clear", "l: AI level", "h: hide keys", "q: quit"]
     assert "p: pause" not in key_bar(DRAW, auto=False, ui="game")
     # --ui classic: exactly the Day 7 bar
     assert key_bar(DRAW) == ["n: new round", "x: skip", "y: guessed it", "r: swap roles", "p: pause", "u: undo",
                              "c: clear", "w: camera", "h: hide keys", "q: quit"]
     assert key_bar(LOCAL) == []
+
+
+# ------------------------------------------------------------------ call views: the secret word's routing
+def _frame(h=720, w=1280, seed=0):
+    return np.random.default_rng(seed).integers(0, 256, (h, w, 3), dtype=np.uint8)
+
+
+def _views(target, card_no, role, active=True, drawer="Anna", frame=None, reuse=None):
+    f = _frame() if frame is None else frame
+    if reuse is not None:
+        s, h = reuse.compose(f, target, card_no, role, active, drawer)
+        return s.copy(), h.copy()
+    return compose_call_views(f, target, card_no, role, active, drawer)
+
+
+def test_word_owner():
+    assert word_owner(DRAW) == "host" and word_owner(GUESS) == "shared"
+    try:
+        word_owner("spectator")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown role must raise")
+
+
+def test_call_views_shapes_frame_rows_and_no_mutation():
+    for compose in (compose_call_views, CallViews().compose):
+        f = _frame()
+        f0 = f.copy()
+        for role, active, target in ((DRAW, True, "house"), (GUESS, True, "cat"), (GUESS, False, "cat"),
+                                     (DRAW, True, None)):
+            s, h = compose(f, target, 3, role, active, "Anna")
+            assert s.shape == h.shape == (720 + STRIP_H, 1280, 3) and s.dtype == h.dtype == np.uint8
+            assert np.array_equal(s[:720], f) and np.array_equal(h[:720], f)
+            assert np.array_equal(f, f0), "the input frame was mutated"
+        s, h = compose(_frame(270, 480), "cat", None, GUESS, True, "Anna")  # another shape
+        assert s.shape == h.shape == (270 + STRIP_H, 480, 3)
+
+
+def test_call_views_role_guess_word_only_in_shared():
+    for reuse in (None, CallViews()):
+        s1, h1 = _views("house", 1, GUESS, reuse=reuse)
+        s2, h2 = _views("cat", 2, GUESS, reuse=reuse)
+        s3, h3 = _views("cat", None, GUESS, reuse=reuse)
+        # the host (guesser) window does not depend on the word or the card number
+        assert np.array_equal(h1, h2) and np.array_equal(h1, h3)
+        # the shared window (the partner draws) shows the word: differs from host and between targets
+        assert not np.array_equal(s1, h1) and not np.array_equal(s1, s2)
+        assert not np.array_equal(s2, s3)  # the card number is shown too
+        # the host strip is the hidden look for the drawer, not neutral
+        assert np.array_equal(h1[720:], render_word_strip(hidden_for="Anna", size=(1280, STRIP_H)))
+        assert np.array_equal(s1[720:], render_word_strip(word="house", card_no=1, size=(1280, STRIP_H)))
+
+
+def test_call_views_role_draw_word_only_in_host():
+    for reuse in (None, CallViews()):
+        s1, h1 = _views("house", None, DRAW, drawer="Mathias", reuse=reuse)
+        s2, h2 = _views("cat", 5, DRAW, drawer="Mathias", reuse=reuse)
+        assert np.array_equal(s1, s2)  # the shared window: never the word
+        assert not np.array_equal(h1, h2) and not np.array_equal(h1, s1)
+        assert np.array_equal(h1[720:], render_word_strip(word="house", size=(1280, STRIP_H)))
+        assert np.array_equal(s1[720:], render_word_strip(hidden_for="Mathias", size=(1280, STRIP_H)))
+
+
+def test_call_views_neutral_outside_a_round():
+    neutral = render_word_strip(size=(1280, STRIP_H))
+    for reuse in (None, CallViews()):
+        imgs = [_views(t, c, role, active=a, reuse=reuse) for role in (DRAW, GUESS)
+                for t, c, a in (("house", 1, False), ("cat", 2, False), (None, 3, True), (None, None, False))]
+        for s, h in imgs:
+            assert np.array_equal(s, h) and np.array_equal(s[720:], neutral)
+            assert np.array_equal(s, imgs[0][0])
+
+
+def test_call_views_buffers_reused_and_overwritten():
+    cv = CallViews()
+    f = _frame()
+    s1, h1 = cv.compose(f, "house", 1, GUESS, True, "Anna")
+    s2, h2 = cv.compose(f, "house", 1, DRAW, True, "Anna")
+    assert s1 is s2 and h1 is h2  # documented: the next call overwrites the returned arrays
+    assert np.array_equal(h2[720:], render_word_strip(word="house", card_no=1, size=(1280, STRIP_H)))
+    s1[:] = 0  # a caller scribbling on a returned buffer leaves no stale pixels
+    s3, _ = cv.compose(f, "house", 1, DRAW, True, "Anna")
+    assert np.array_equal(s3, compose_call_views(f, "house", 1, DRAW, True, "Anna")[0])
 
 
 if __name__ == "__main__":

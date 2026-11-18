@@ -13,6 +13,11 @@ Outputs (Day 2): models/cnn_<size><tag>.pt, results/training/cnn_metrics<tag>.js
 Outputs (--augment): models/cnn_<size>_aug<tag>.pt (or --out), results/training/cnn_metrics<rtag>.json,
                  results/training/cnn_curve<rtag>.csv, results/training/confusion_<size><rtag>.png/.csv
                  with rtag = tag if it starts with _aug, else "_aug" + tag (--tag _aug -> cnn_metrics_aug.json)
+Learning curve (--train-per-class N): only the first N TRAIN images per class (cache order) are used,
+validation and test stay FULL; everything else (recipe, seeds, batch order generator) is unchanged, so with
+batch 256 a small N means few optimizer steps (N=5 -> 150 images -> 1 step per epoch). Recorded as
+"train_subset" in the checkpoint and the metrics JSON. Ladder: --augment --aug-config configs/augment.json
+--tag _n<N> --train-per-class N -> models/cnn_28_aug_n<N>.pt, results/training/cnn_metrics_aug_n<N>.json.
 """
 import argparse
 import csv
@@ -31,12 +36,13 @@ ROOT = Path(__file__).resolve().parents[2]  # repo root: scripts/<stage>/<name>.
 sys.path.insert(0, str(ROOT))
 
 from airdraw.ml.models import DoodleCNN, count_params  # noqa: E402
-from airdraw.paths import MODELS, QUICKDRAW, RESULTS_TRAINING  # noqa: E402
+from airdraw.paths import MODELS, QUICKDRAW, RESULTS_TRAINING, rel  # noqa: E402
 
 RESULTS = RESULTS_TRAINING  # results/training
 
 
-def load_cache(path: Path, limit_per_class: int | None, return_rows: bool = False):
+def load_cache(path: Path, limit_per_class: int | None, return_rows: bool = False,
+               train_per_class: int | None = None):
     z = np.load(path)
     images, labels, split = z["images"], z["labels"].astype(np.int64), z["split"]
     names = [str(n) for n in z["class_names"]]
@@ -47,6 +53,14 @@ def load_cache(path: Path, limit_per_class: int | None, return_rows: bool = Fals
         for c in range(len(names)):
             for s, q in quota.items():
                 keep[np.where((labels == c) & (split == s))[0][:q]] = True
+        images, labels, split, rows = images[keep], labels[keep], split[keep], rows[keep]
+    if train_per_class:  # learning curve: first N TRAIN images of each class (cache order); val/test stay FULL
+        keep = split != 0
+        for c in range(len(names)):
+            idx = np.where((labels == c) & (split == 0))[0]
+            if len(idx) < train_per_class:
+                raise SystemExit(f"--train-per-class {train_per_class}: class {names[c]!r} has only {len(idx)}")
+            keep[idx[:train_per_class]] = True
         images, labels, split, rows = images[keep], labels[keep], split[keep], rows[keep]
     t = lambda s: (torch.from_numpy(images[split == s]).unsqueeze(1), torch.from_numpy(labels[split == s]))
     if return_rows:  # Day 4: cache row numbers of the train split (to align the stroke cache)
@@ -206,6 +220,8 @@ def main():
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=3)
     ap.add_argument("--limit-per-class", type=int, default=None, help="smoke test: N train images per class")
+    ap.add_argument("--train-per-class", type=int, default=None,
+                    help="learning curve: keep only the first N TRAIN images per class; val/test stay full")
     ap.add_argument("--tag", default="", help="suffix for output files (e.g. _smoke)")
     # Day 4 augmentation
     ap.add_argument("--augment", action="store_true", help="air-style stroke augmentation on TRAIN only")
@@ -230,8 +246,14 @@ def main():
     MODELS.mkdir(exist_ok=True)
 
     cache = Path(args.cache) if args.cache else QUICKDRAW / f"cache_{args.size}.npz"
-    (xtr, ytr), (xva, yva), (xte, yte), names, train_rows = load_cache(cache, args.limit_per_class, True)
+    (xtr, ytr), (xva, yva), (xte, yte), names, train_rows = load_cache(cache, args.limit_per_class, True,
+                                                                       args.train_per_class)
     print(f"train {len(ytr)}  val {len(yva)}  test {len(yte)}  classes {len(names)}  size {args.size}")
+    # learning-curve record (only with --train-per-class, so the documented runs' outputs are unchanged)
+    subset_info = None
+    if args.train_per_class:
+        subset_info = {"train_per_class": args.train_per_class, "train_n": len(ytr),
+                       "rule": "first N train images per class in cache order; val/test full"}
 
     aug_cfg, aug_info = None, None
     if args.augment:
@@ -310,11 +332,14 @@ def main():
         print(f"epoch {ep:2d}  train {tot / n:.4f}  val {vl:.4f}  val acc {va1:.4f}  top3 {va3:.4f}  {sec:.1f}s{extra}")
         if vl < best:
             best, best_epoch, bad = vl, ep, 0
-            torch.save({"state_dict": model.state_dict(), "class_names": names, "size": args.size,
-                        "arch": model.arch, "params": n_params, "epoch": ep, "val_loss": vl,
-                        "augmentation": aug_info,
-                        "input": "float32 (B,1,H,W) = raster_uint8 / 255, white strokes on black; "
-                                 "rasters from airdraw.ml.strokes.rasterize"}, ckpt_path)
+            ck = {"state_dict": model.state_dict(), "class_names": names, "size": args.size,
+                  "arch": model.arch, "params": n_params, "epoch": ep, "val_loss": vl,
+                  "augmentation": aug_info,
+                  "input": "float32 (B,1,H,W) = raster_uint8 / 255, white strokes on black; "
+                           "rasters from airdraw.ml.strokes.rasterize"}
+            if subset_info is not None:
+                ck["train_subset"] = {**subset_info, "steps_per_epoch": steps_per_epoch}
+            torch.save(ck, ckpt_path)
         else:
             bad += 1
             if bad >= args.patience:
@@ -347,13 +372,17 @@ def main():
     metrics = {
         "size": args.size, "classes": k, "params": n_params, "arch": model.arch,
         "train_n": len(ytr), "val_n": len(yva), "test_n": len(yte),
-        "augmentation": aug_info, "checkpoint": str(ckpt_path), "epochs_run": len(curve), "best_epoch": best_epoch,
+        "augmentation": aug_info, "checkpoint": rel(ckpt_path), "epochs_run": len(curve), "best_epoch": best_epoch,
         "val_top1": round(va1, 4), "val_top3": round(va3, 4), "test_top1": round(te1, 4), "test_top3": round(te3, 4),
         "train_seconds": round(train_sec, 1), "seconds_per_epoch": round(train_sec / len(curve), 1),
         "latency_cpu": lat, "latency_cpu_1thread": lat1,
         "per_class_test_acc": per_class, "top_confused_pairs": top_pairs,
         "optimizer": f"AdamW wd={args.weight_decay}, OneCycle max_lr={args.lr * 3}, batch {args.batch}",
     }
+    if subset_info is not None:
+        metrics["train_subset"] = {**subset_info, "steps_per_epoch": steps_per_epoch,
+                                   "optimizer_steps_run": steps_per_epoch * len(curve),
+                                   "optimizer_steps_to_best": steps_per_epoch * best_epoch}
     RESULTS.mkdir(parents=True, exist_ok=True)
     with open(RESULTS / f"cnn_metrics{rtag}.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)

@@ -1,0 +1,104 @@
+{
+  "tag": "debounce3_hyst_mjpg_fps30_threaded_cls_threads1_cnn_28_normal_onnx_t95_dnormal_voice_tiny.en_call_game_20261111-220154",
+  "capture": "threaded",
+  "requested": {
+    "fourcc": "MJPG",
+    "fps": 30,
+    "manual_exposure": null
+  },
+  "reported": {
+    "backend": "DSHOW",
+    "fourcc": "YUY2",
+    "width": 640,
+    "height": 480,
+    "fps": 30.00003000003,
+    "auto_exposure": -1.0,
+    "exposure": -6.0
+  },
+  "warmup_frames": 30,
+  "loop_fps": 9.877476548266715,
+  "camera_fps": 10.40506935004993,
+  "delivered": 223,
+  "consumed": 220,
+  "dropped": 0,
+  "dropped_pct": 0.0,
+  "duplicates": 0,
+  "camera_reopen": {
+    "mode": "auto",
+    "min_fps": 3.0,
+    "window_s": 2.0,
+    "backoff_s": 5.0,
+    "max_backoff_s": 30.0,
+    "count": 0,
+    "events": []
+  },
+  "call": {
+    "final_role": "draw",
+    "role_swaps": 0,
+    "scores": {
+      "you": 0,
+      "partner": 0,
+      "ai": 0
+    },
+    "region": [
+      2023,
+      55,
+      341,
+      215
+    ],
+    "remote_mirror": "on",
+    "screen_last_stint": null,
+    "auto_next_s": 5.0,
+    "auto_rounds": 0,
+    "auto_swaps": 0,
+    "pauses": 0,
+    "auto_fallbacks": 0,
+    "paused_at_end": false,
+    "show_keys_at_end": true
+  },
+  "ui": "game",
+  "ai_level": {
+    "start": "normal",
+    "start_model": "cnn_28_normal",
+    "model_override": false,
+    "models": {
+      "easy": "cnn_28_easy",
+      "normal": "cnn_28_normal",
+      "hard": "cnn_28_aug"
+    },
+    "paths": {
+      "normal": "models\\cnn_28_normal.pt",
+      "easy": "models\\cnn_28_easy.pt",
+      "hard": "models\\cnn_28_aug.pt"
+    },
+    "backends": {
+      "normal": "onnx",
+      "easy": "onnx",
+      "hard": "onnx"
+    },
+    "unavailable": {},
+    "threshold": 0.95,
+    "lock_frames": 3,
+    "say_delay_ms": 0.0,
+    "overrides": [],
+    "at_end": "normal",
+    "model_at_end": "cnn_28_normal",
+    "say_delay_ms_at_end": 0.0,
+    "threshold_at_end": 0.95,
+    "lock_frames_at_end": 3,
+    "changes": []
+  },
+  "game_ui": {
+    "first_to": 5,
+    "intro_seconds": 3,
+    "sound": "on",
+    "sound_available": true,
+    "sounds": {},
+    "wrong_suppressed": 0,
+    "duck_count": 0,
+    "ducked_ms": 0.0,
+    "debug_at_end": false,
+    "guesser_tile_refreshes": 131,
+    "matches": []
+  }
+}

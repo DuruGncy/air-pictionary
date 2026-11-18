@@ -1,0 +1,17 @@
+model,backend,train_per_class,level,qd_val_top1,n,said_target_k,said_target,said_target_lo,said_target_hi,time_s_median,frac_median,wrong_mean,any_wrong_k,any_wrong,any_wrong_lo,any_wrong_hi,wrong_before_target,said_nothing_k,said_nothing,said_nothing_lo,said_nothing_hi,top_wrong_pairs
+cnn_28_aug_n5,torch,5,,0.1321,90,0,0.0,0.0,0.04094,nan,nan,0.0,0,0.0,0.0,0.04094,0.0,90,1.0,0.95906,1.0,
+cnn_28_aug_n10,torch,10,,0.1178,90,0,0.0,0.0,0.04094,nan,nan,0.0,0,0.0,0.0,0.04094,0.0,90,1.0,0.95906,1.0,
+cnn_28_aug_n20,torch,20,,0.42957,90,0,0.0,0.0,0.04094,nan,nan,0.0,0,0.0,0.0,0.04094,0.0,90,1.0,0.95906,1.0,
+cnn_28_aug_n25,torch,25,,0.4714,90,0,0.0,0.0,0.04094,nan,nan,0.0,0,0.0,0.0,0.04094,0.0,90,1.0,0.95906,1.0,
+cnn_28_aug_n26,torch,26,,0.50887,90,0,0.0,0.0,0.04094,nan,nan,0.0,0,0.0,0.0,0.04094,0.0,90,1.0,0.95906,1.0,
+cnn_28_aug_n28,torch,28,,0.61083,90,1,0.01111,0.00196,0.06029,5.36,0.92045,0.0,0,0.0,0.0,0.04094,0.0,89,0.98889,0.93971,0.99804,
+cnn_28_aug_n30,torch,30,,0.65193,90,2,0.02222,0.00612,0.07745,6.528,0.72382,0.0,0,0.0,0.0,0.04094,0.0,88,0.97778,0.92255,0.99388,
+cnn_28_aug_n40,torch,40,,0.7055,90,16,0.17778,0.1125,0.26944,6.8,0.8022,0.01111,1,0.01111,0.00196,0.06029,0.0,73,0.81111,0.71816,0.87859,bird->moon x1
+cnn_28_aug_n50,torch,50,,0.7328,90,24,0.26667,0.18624,0.3662,6.223,0.75978,0.03333,3,0.03333,0.0114,0.09347,0.01111,64,0.71111,0.61036,0.79458,bird->moon x1; crown->hat x1; house->pear x1
+cnn_28_aug_n70,torch,70,,0.7726,90,33,0.36667,0.27447,0.46978,7.649,0.77273,0.05556,5,0.05556,0.02396,0.12354,0.02222,54,0.6,0.4967,0.69511,cloud->moustache x1; eyeglasses->moon x1; house->pear x1; lightning->moustache x1; sun->apple x1
+cnn_28_aug_n100,torch,100,easy,0.8067,90,39,0.43333,0.33576,0.53636,7.104,0.73418,0.08889,8,0.08889,0.04573,0.16571,0.03333,46,0.51111,0.40952,0.6118,bird->moon x2; cat->apple x1; cloud->moustache x1; house->pear x1; lightning->moustache x1
+cnn_28_aug_n300,torch,300,normal,0.8625,90,61,0.67778,0.57567,0.76533,6.688,0.7092,0.17778,16,0.17778,0.1125,0.26944,0.11111,23,0.25556,0.17675,0.35438,bird->moon x2; snowman->moon x2; sun->moon x2; apple->moon x1; cloud->moustache x1
+cnn_28_aug_n1000,torch,1000,,0.90263,90,67,0.74444,0.64562,0.82325,6.016,0.61947,0.2,17,0.18889,0.12141,0.28184,0.14444,19,0.21111,0.13952,0.30635,sun->apple x2; car->eyeglasses x1; car->cloud x1; cat->moon x1; cloud->moustache x1
+cnn_28_aug,onnx,6000,hard,0.9296,90,74,0.82222,0.73056,0.8875,6.1455,0.63445,0.26667,24,0.26667,0.18624,0.3662,0.24444,14,0.15556,0.09498,0.24433,cloud->moustache x2; fish->moustache x2; sun->apple x2; apple->moon x1; car->eyeglasses x1
+cnn_28_normal,onnx,300,normal (copy),0.8625,90,61,0.67778,0.57567,0.76533,6.688,0.7092,0.17778,16,0.17778,0.1125,0.26944,0.11111,23,0.25556,0.17675,0.35438,bird->moon x2; snowman->moon x2; sun->moon x2; apple->moon x1; cloud->moustache x1
+cnn_28_easy,onnx,100,easy (copy),0.8067,90,39,0.43333,0.33576,0.53636,7.104,0.73418,0.08889,8,0.08889,0.04573,0.16571,0.03333,46,0.51111,0.40952,0.6118,bird->moon x2; cat->apple x1; cloud->moustache x1; house->pear x1; lightning->moustache x1

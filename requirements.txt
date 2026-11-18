@@ -1,19 +1,24 @@
-# Core dependencies. We add onnxruntime, faster-whisper etc. on later days.
+# Everything below was checked to have Python 3.13 Windows wheels.
+
+# Core: hand tracking, drawing, classifier
 mediapipe>=1.2
 opencv-python>=4.10
 numpy>=2.0
-torch>=2.6  # CPU wheel: pip install torch --index-url https://download.pytorch.org/whl/cpu
-# Day 5 voice race (checked: cp313 / abi3 win_amd64 wheels for faster-whisper 1.2.1, ctranslate2 4.8.5,
-# av 19.0.2, tokenizers 0.23.3, onnxruntime 1.31.1; sounddevice 0.5.6 ships PortAudio in its wheel).
-faster-whisper>=1.2  # local Whisper STT (CTranslate2, int8 CPU); models download to models/whisper
+# CPU-only torch: pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.6
+
+# Voice guessing (local Whisper)
+faster-whisper>=1.2  # speech-to-text (CTranslate2, int8 CPU); models download to models/whisper
 sounddevice>=0.5     # microphone input
-# Day 6 ONNX export + int8 quantization (checked: onnx 1.23.2 ships a cp312-abi3 win_amd64 wheel, works on 3.13;
-# export uses torch's legacy TorchScript exporter (dynamo=False), so onnxscript is NOT needed).
-onnx>=1.23           # export_onnx.py (export + onnxruntime.quantization)
-onnxruntime>=1.31    # ONNX backends in airdraw/classifier.py (was only a faster-whisper transitive dep)
-# Day 7 charts and README GIF (installed: matplotlib 3.11.2, Pillow 13.0.0)
-matplotlib>=3.11     # scripts/make_charts.py, eval_early.py plots, calibration reliability diagram
-Pillow>=13.0         # scripts/make_gif.py
-soundcard>=0.4     # optional: play.py --voice-source loopback (WASAPI loopback; pure-Python wheel, cp313 OK)
-# Remote play over a video call (checked: mss 10.2.0 is pure Python (ctypes), py3-none-any, installed on 3.13 Windows)
+
+# ONNX export and quantization
+onnx>=1.23           # scripts/train/export_onnx.py
+onnxruntime>=1.31    # ONNX backend in airdraw/ml/classifier.py
+
+# Charts and README GIF
+matplotlib>=3.11     # scripts/report/make_charts.py, scripts/eval/eval_early.py plots, reliability diagram
+Pillow>=13.0         # scripts/report/make_gif.py
+
+# Call mode (WhatsApp video call)
+soundcard>=0.4       # play.py --voice-source loopback (WASAPI loopback)
 mss>=10.2            # airdraw/tracking/screen_source.py (screen-region capture)

@@ -70,7 +70,7 @@
     "applied_to": "train only (val/test clean)",
     "where": "strokes, before simplify_like_quickdraw (same simplification as air drawings)"
   },
-  "checkpoint": "C:\\Users\\mathi\\Documents\\_Projects\\air-pictionary\\models\\cnn_28_aug_c50.pt",
+  "checkpoint": "models\\cnn_28_aug_c50.pt",
   "epochs_run": 10,
   "best_epoch": 10,
   "val_top1": 0.9202,

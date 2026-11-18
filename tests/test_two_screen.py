@@ -12,9 +12,10 @@ from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game, format_ai_history  
 
 CATS = read_categories()
 INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
-             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf"}
+             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf",
+             "ai_thinking"}  # ai_thinking: difficulty levels (reaction delay)
 PUBLIC_KEYS = {"state", "timed", "elapsed", "time_left", "duration", "timer_frac", "result", "score_ai",
-               "score_friend", "score_humans", "ai_locked", "card_no", "ai_said", "ai_conf"}
+               "score_friend", "score_humans", "ai_locked", "card_no", "ai_said", "ai_conf", "ai_thinking"}
 RESULT_EXTRA = {"target", "ai_label", "ai_history"}
 GUESS_KEYS = {"guesses", "last_guesses", "top3", "top1", "p", "probs", "p_top1", "ai_history", "history"}
 
@@ -209,7 +210,8 @@ def test_existing_info_unchanged():
                 "n_points_first_correct", "frac_points_first_correct", "n_points", "top3_final",
                 "top1_final", "p_top1_final", "n_classifications", "guess_history", "threshold",
                 "lock_frames"}
-    assert set(rec) == old_keys | {"ai_history", "card_no", "timed", "ai_said"}  # card_no: --call, None without a deck
+    assert set(rec) == old_keys | {"ai_history", "card_no", "timed", "ai_said",  # card_no: --call, None without a deck
+                                   "say_delay_ms", "difficulty", "model"}  # difficulty levels
     assert rec["card_no"] is None
 
 

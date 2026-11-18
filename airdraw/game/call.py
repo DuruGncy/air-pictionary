@@ -6,9 +6,12 @@ Roles (from the laptop user's point of view):
   DRAW  (role A) "I draw":   the user air-draws in front of the webcam; the partner guesses out loud and
                              is heard through WASAPI loopback (the call audio). Random target.
   GUESS (role B) "She draws": the partner air-draws in front of her camera; her call video is grabbed from
-                             a screen region. The user guesses with the mic. The target is dealt from a
-                             secret `Deck`: the shared window shows only the CARD NUMBER, the partner looks
-                             the word up on her card sheet (scripts/tools/make_cards.py).
+                             a screen region. The user guesses with the mic. With a `Deck` the target is
+                             dealt from it: a window shows the CARD NUMBER, the partner looks the word up on
+                             her card sheet (scripts/tools/make_cards.py). Without a deck (optional since the
+                             two-window call view) the target is random like role A, and the word reaches the
+                             partner only through the SHARED window's word strip, never the host's window
+                             (airdraw.game.session_ui.compose_call_views routes it).
 Role A never uses the deck: the guesser (partner) holds the card sheet, so a card number on her screen
 would give the word away.
 
@@ -23,7 +26,7 @@ Auto-flow (--auto-next SECONDS, default 5 with --call; 0 = off, manual `n` / `r`
 and the next round starts (`run_auto`). `n` during the countdown does that at once; `r` during it swaps by
 hand and cancels the pending swap (the round then starts in the role the user chose); `p` pauses (no
 countdown; `n` / `r` still work by hand) and resuming restarts the countdown. A failed automatic swap (no
-deck, no screen region, screen capture error) keeps the current role and PAUSES the flow, so it never loops.
+screen region, screen capture error, or an app-side rule such as a required deck) keeps the current role and PAUSES the flow, so it never loops.
 `countdown()` is the whitelisted display data (seconds, next drawer's name, paused): it says nothing about
 the next round's word or card, and the next card is dealt only when the round starts (`deal`).
 
@@ -48,8 +51,6 @@ class CallSession:
                  auto_next_s: float = 0.0):
         if role not in ROLES:
             raise ValueError(f"role must be one of {ROLES}, got {role!r}")
-        if role == GUESS and deck is None:
-            raise ValueError("role 'guess' needs a deck (the target must stay secret from the user)")
         self.role = role
         self.partner_name = str(partner_name)
         self.my_name = str(my_name)
@@ -102,10 +103,11 @@ class CallSession:
         return game is None or game.state != PLAYING
 
     def can_swap_to(self, role) -> bool:
-        return role != GUESS or self.deck is not None
+        """Any known role (the deck is optional for role GUESS; the app may add its own rules)."""
+        return role in ROLES
 
     def swap(self, game, t_now: float | None = None) -> bool:
-        """Toggle the role. Refused (False) while a round is PLAYING, or into GUESS without a deck.
+        """Toggle the role. Refused (False) while a round is PLAYING.
         `t_now` (perf_counter s): frames that arrived at or before it are stale (see accept_frame)."""
         new = GUESS if self.role == DRAW else DRAW
         if not self.can_swap(game) or not self.can_swap_to(new):
@@ -133,9 +135,10 @@ class CallSession:
 
     # ------------------------------------------------------------ rounds
     def deal(self, game, now_ms: float, rng=None, auto: bool = False) -> str:
-        """Start a round. Role B: next card of the deck (card_no shown, never the word). Role A: random.
+        """Start a round. Role B with a deck: next card of the deck (card_no shown, never the word). Role A,
+        or role B without a deck: random target (`rng`), card_no None.
         `auto`: started by the countdown (logged as the round's `auto` column). Ends any countdown."""
-        if self.role == GUESS:
+        if self.role == GUESS and self.deck is not None:
             card_no, target = self.deck.next()
             game.start(now_ms, target=target, card_no=card_no)
         else:

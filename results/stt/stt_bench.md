@@ -1,6 +1,6 @@
 # Day 5 STT benchmark
 
-WAVs: `C:\Users\mathi\Documents\_Projects\air-pictionary\data\stt_bench` (38 utterances); cpu_threads=2, beam=1, int8, language=en, category initial_prompt, no camera running.
+WAVs: `data\stt_bench` (38 utterances); cpu_threads=2, beam=1, int8, language=en, category initial_prompt, no camera running.
 
 | Model | n | Match acc | Raw acc | STT median (ms) | STT p95 (ms) | Load (ms) | Warm-up (ms) | RSS after load (MB) |
 |---|---|---|---|---|---|---|---|---|

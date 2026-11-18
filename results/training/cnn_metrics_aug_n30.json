@@ -1,0 +1,207 @@
+{
+  "size": 28,
+  "classes": 30,
+  "params": 127486,
+  "arch": {
+    "name": "DoodleCNN",
+    "num_classes": 30,
+    "channels": [
+      32,
+      64,
+      128
+    ],
+    "dropout": 0.3
+  },
+  "train_n": 900,
+  "val_n": 30000,
+  "test_n": 30000,
+  "augmentation": {
+    "config": {
+      "p_affine": 0.8,
+      "rotate_deg": 10.0,
+      "scale_range": [
+        0.85,
+        1.15
+      ],
+      "shear": 0.15,
+      "p_drop": 0.05,
+      "drop_max_len": 15.0,
+      "p_connect": 0.25,
+      "connect_frac": [
+        0.3,
+        1.0
+      ],
+      "p_hook": 0.4,
+      "hook_len": [
+        3.0,
+        12.0
+      ],
+      "hook_angle_deg": 60.0,
+      "p_trim": 0.1,
+      "trim_len": [
+        2.0,
+        10.0
+      ],
+      "frame_spacing": [
+        4.0,
+        10.0
+      ],
+      "p_wobble": 0.7,
+      "wobble_amp": [
+        0.5,
+        3.0
+      ],
+      "wobble_scale": [
+        25.0,
+        70.0
+      ],
+      "p_jitter": 0.9,
+      "jitter_sigma": [
+        0.3,
+        1.0
+      ],
+      "rdp_epsilon": 2.0
+    },
+    "config_file": "configs/augment.json",
+    "p": 1.0,
+    "seed": 0,
+    "workers": 8,
+    "train_threads": 8,
+    "applied_to": "train only (val/test clean)",
+    "where": "strokes, before simplify_like_quickdraw (same simplification as air drawings)"
+  },
+  "checkpoint": "models\\cnn_28_aug_n30.pt",
+  "epochs_run": 10,
+  "best_epoch": 10,
+  "val_top1": 0.6519,
+  "val_top3": 0.8441,
+  "test_top1": 0.6512,
+  "test_top3": 0.8399,
+  "train_seconds": 136.7,
+  "seconds_per_epoch": 13.7,
+  "latency_cpu": {
+    "threads": 16,
+    "batch1_median_ms": 1.7287,
+    "batch1_p95_ms": 3.0695,
+    "batch256_images_per_s": 3809.3
+  },
+  "latency_cpu_1thread": {
+    "threads": 1,
+    "batch1_median_ms": 1.6102,
+    "batch1_p95_ms": 2.3795,
+    "batch256_images_per_s": 797.6
+  },
+  "per_class_test_acc": {
+    "sun": 0.427,
+    "house": 0.778,
+    "tree": 0.673,
+    "fish": 0.472,
+    "star": 0.58,
+    "moon": 0.635,
+    "cloud": 0.609,
+    "lightning": 0.466,
+    "umbrella": 0.872,
+    "smiley face": 0.609,
+    "eye": 0.647,
+    "key": 0.714,
+    "ladder": 0.835,
+    "envelope": 0.923,
+    "snowman": 0.692,
+    "ice cream": 0.884,
+    "cat": 0.563,
+    "dog": 0.406,
+    "cup": 0.456,
+    "mug": 0.703,
+    "apple": 0.868,
+    "pear": 0.845,
+    "car": 0.399,
+    "van": 0.843,
+    "bird": 0.353,
+    "duck": 0.323,
+    "hat": 0.862,
+    "eyeglasses": 0.609,
+    "moustache": 0.693,
+    "crown": 0.796
+  },
+  "top_confused_pairs": [
+    {
+      "a": "cup",
+      "b": "mug",
+      "a_as_b": 0.373,
+      "b_as_a": 0.128,
+      "sum": 0.501
+    },
+    {
+      "a": "bird",
+      "b": "duck",
+      "a_as_b": 0.136,
+      "b_as_a": 0.19,
+      "sum": 0.326
+    },
+    {
+      "a": "car",
+      "b": "van",
+      "a_as_b": 0.258,
+      "b_as_a": 0.017,
+      "sum": 0.275
+    },
+    {
+      "a": "lightning",
+      "b": "key",
+      "a_as_b": 0.226,
+      "b_as_a": 0.006,
+      "sum": 0.232
+    },
+    {
+      "a": "moon",
+      "b": "smiley face",
+      "a_as_b": 0.032,
+      "b_as_a": 0.167,
+      "sum": 0.199
+    },
+    {
+      "a": "eyeglasses",
+      "b": "moustache",
+      "a_as_b": 0.13,
+      "b_as_a": 0.068,
+      "sum": 0.198
+    },
+    {
+      "a": "key",
+      "b": "dog",
+      "a_as_b": 0.035,
+      "b_as_a": 0.141,
+      "sum": 0.176
+    },
+    {
+      "a": "cat",
+      "b": "dog",
+      "a_as_b": 0.102,
+      "b_as_a": 0.072,
+      "sum": 0.174
+    },
+    {
+      "a": "car",
+      "b": "hat",
+      "a_as_b": 0.161,
+      "b_as_a": 0.012,
+      "sum": 0.173
+    },
+    {
+      "a": "key",
+      "b": "eyeglasses",
+      "a_as_b": 0.03,
+      "b_as_a": 0.127,
+      "sum": 0.157
+    }
+  ],
+  "optimizer": "AdamW wd=0.0001, OneCycle max_lr=0.003, batch 256",
+  "train_subset": {
+    "train_per_class": 30,
+    "train_n": 900,
+    "rule": "first N train images per class in cache order; val/test full",
+    "steps_per_epoch": 4,
+    "optimizer_steps_run": 40,
+    "optimizer_steps_to_best": 40
+  }
+}

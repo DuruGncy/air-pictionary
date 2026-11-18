@@ -46,7 +46,7 @@ from airdraw.ml.augment import StrokeStore  # noqa: E402
 from airdraw.ml.models import DoodleGRU, count_params  # noqa: E402
 from airdraw.ml.seq import MAX_LEN, N_FEATURES, SEQ_CONFIG, encode  # noqa: E402
 from airdraw.ml.strokes import rasterize  # noqa: E402
-from airdraw.paths import MODELS, QUICKDRAW, RESULTS_TRAINING  # noqa: E402
+from airdraw.paths import MODELS, QUICKDRAW, RESULTS_TRAINING, rel  # noqa: E402
 
 RESULTS = RESULTS_TRAINING  # results/training
 SPLITS = ("train", "val", "test")
@@ -413,7 +413,7 @@ def main():
         "model": "DoodleGRU", "classes": k, "params": n_params, "arch": model.arch, "seq": seq_cfg,
         "train_n": len(tr), "val_n": len(va), "test_n": len(te), "split_verification": split_info,
         "augmentation": aug_info, "train_threads": train_threads,
-        "data": data_info, "checkpoint": str(ckpt_path), "epochs_run": len(curve), "best_epoch": best_epoch,
+        "data": data_info, "checkpoint": rel(ckpt_path), "epochs_run": len(curve), "best_epoch": best_epoch,
         "val_top1": round(va1, 4), "val_top3": round(va3, 4), "test_top1": round(te1, 4), "test_top3": round(te3, 4),
         "train_seconds": round(train_sec, 1), "seconds_per_epoch": round(train_sec / len(curve), 1),
         "latency_cpu": lat, "latency_cpu_1thread": lat1,

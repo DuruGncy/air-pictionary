@@ -45,6 +45,6 @@ Gap = QD test top-1 minus air top-1, in percentage points. CIs: 95% Wilson. 'Ras
 >>> DEV-selected filter: none  (chosen on air_rounds only; test set used for reporting)
 >>> TEST with none: top-1 100.0% [87.5%, 100.0%], gap -7.0 pp
 
-wrote C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_eval_cnn_28_aug.csv
-      C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_summary_cnn_28_aug.csv
-      C:\Users\mathi\Documents\_Projects\air-pictionary\results\day4_air_summary_cnn_28_aug.md
+wrote results\day4_air_eval_cnn_28_aug.csv
+      results\day4_air_summary_cnn_28_aug.csv
+      results\day4_air_summary_cnn_28_aug.md

@@ -8,7 +8,8 @@ from airdraw.game.rounds import IDLE, PLAYING, RESULT, Game  # noqa: E402
 
 NAMES = ["cat", "dog", "sun", "house"]
 INFO_KEYS = {"state", "target", "time_left", "duration", "timed", "elapsed", "result", "score_ai",
-             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf"}
+             "score_friend", "score_humans", "ai_locked", "ai_said", "ai_conf",
+             "ai_thinking"}  # ai_thinking: difficulty levels (reaction delay)
 
 
 def _game(**kw):

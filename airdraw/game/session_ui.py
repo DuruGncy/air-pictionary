@@ -10,6 +10,8 @@
 - `tile_source`, `tile_frame`, `GuesserTile`: the guesser's live video tile (display only, throttled,
   stale / black frames fall back to the avatar).
 - `place_word_window`: where the drawer's private word window goes so it does not overlap a shared window.
+- `word_owner`, `compose_call_views`, `CallViews`: call mode's two windows (shared + host) from ONE GameView
+  frame; the single place the secret word is routed (to exactly one of them).
 No cv2 window calls, no devices, no threads.
 """
 from __future__ import annotations
@@ -17,11 +19,13 @@ from __future__ import annotations
 import time
 
 import cv2
+import numpy as np
 
 from airdraw.game.call import DRAW, GUESS
 from airdraw.game.match import INTRO, MATCH_END, PLAYING as M_PLAYING, RESULT as M_RESULT, TITLE
 from airdraw.game.rounds import PLAYING
 from airdraw.tracking.camera import is_black
+from airdraw.ui.game_view import render_word_strip
 
 LOCAL = "local"  # key-bar role of local / two-screen play (no call)
 TILE_MAX_FPS = 10.0    # the guesser tile is refreshed at most this often (display only)
@@ -31,6 +35,8 @@ WRONG_GAP_MS = 700.0   # at most one "wrong" sound per this many ms (a burst of 
 HUMAN_SAID_KEYS = ("text", "t_ms", "correct")
 RESULT_SPLASH_MS = 3000.0  # the deciding round's result stays this long, then the match-end screen (= Game's
 #                            default result_show_ms)
+STRIP_H = 64  # px: height of the word strip appended below each call-mode view
+SHARED, HOST = "shared", "host"  # the two call-mode windows (see compose_call_views)
 
 
 # ---------------------------------------------------------------------------------------------- names
@@ -298,6 +304,84 @@ class GuesserTile:
         self._out = tile_frame(p, now, self.max_age_s, mirror)
         self._t_arr = p[1] if self._out is not None else None
         return self._out
+
+
+# ---------------------------------------------------------------------------------------------- call views
+def word_owner(role) -> str:
+    """Which call-mode window may show the secret word: the DRAWER's. Role DRAW (the host draws) -> "host"
+    (the private window); role GUESS (the partner draws) -> "shared" (the screen-shared window she sees)."""
+    if role == DRAW:
+        return HOST
+    if role == GUESS:
+        return SHARED
+    raise ValueError(f"unknown call role {role!r}")
+
+
+def _strips(width, target, card_no, role, round_active, drawer_name):
+    """(shared_strip, host_strip): cached read-only strips of (STRIP_H, width, 3). The non-owner strip is
+    built WITHOUT the target (hidden look from drawer_name only), so it cannot depend on it."""
+    owner = word_owner(role)  # validates the role in every state
+    size = (int(width), STRIP_H)
+    if not round_active or target is None:
+        s = render_word_strip(size=size)
+        return s, s
+    word = render_word_strip(word=target, card_no=card_no, size=size)
+    hidden = render_word_strip(hidden_for=drawer_name or "?", size=size)
+    return (word, hidden) if owner == SHARED else (hidden, word)
+
+
+def _check_frame(frame):
+    if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
+        raise ValueError("frame must be a BGR uint8 array of shape (h, w, 3)")
+
+
+def compose_call_views(frame, target, card_no, role, round_active, drawer_name):
+    """Call mode's two windows from ONE GameView frame: (shared_img, host_img), each = `frame` with a strip
+    of STRIP_H px appended at the bottom (shape (h + STRIP_H, w, 3), both always the same shape). The
+    single place the secret word is routed:
+
+      round_active and target is not None:
+        the OWNER view (word_owner(role): host in role DRAW, shared in role GUESS) gets the word strip
+        ("YOUR WORD" + target, + "CARD N" when card_no is not None); the other view gets the hidden strip
+        "<drawer_name> is drawing - word hidden", built without target / card_no.
+      otherwise: both strips neutral (identical, whatever the target).
+
+    `round_active`: True from the moment the word is dealt (intro + PLAYING) until the round ends; after the
+    round GameView's result scene already reveals the word to both, so the caller passes False then.
+    The non-owner image never depends on `target` or `card_no`. `frame` is not mutated; fresh arrays are
+    returned (see CallViews for the buffer-reusing version)."""
+    _check_frame(frame)
+    s_strip, h_strip = _strips(frame.shape[1], target, card_no, role, round_active, drawer_name)
+    out = []
+    for strip in (s_strip, h_strip):
+        img = np.empty((frame.shape[0] + STRIP_H, frame.shape[1], 3), np.uint8)
+        img[:frame.shape[0]] = frame
+        img[frame.shape[0]:] = strip
+        out.append(img)
+    return out[0], out[1]
+
+
+class CallViews:
+    """`compose_call_views` with two preallocated output buffers (re-made only when the frame shape changes).
+
+    `compose(...)` takes the same arguments and returns (shared_img, host_img); the arrays are REUSED and
+    overwritten by the next call (copy them to keep them). Frame and strip are copied in on every call (the
+    strip is a cached sprite, so no stale pixels survive even if the caller drew on a returned buffer)."""
+
+    def __init__(self):
+        self._shape = None
+        self._bufs = None
+
+    def compose(self, frame, target, card_no, role, round_active, drawer_name):
+        _check_frame(frame)
+        h, w = frame.shape[:2]
+        if self._shape != frame.shape:
+            self._shape = frame.shape
+            self._bufs = (np.empty((h + STRIP_H, w, 3), np.uint8), np.empty((h + STRIP_H, w, 3), np.uint8))
+        for buf, strip in zip(self._bufs, _strips(w, target, card_no, role, round_active, drawer_name)):
+            buf[:h] = frame
+            buf[h:] = strip
+        return self._bufs[0], self._bufs[1]
 
 
 # ---------------------------------------------------------------------------------------------- windows

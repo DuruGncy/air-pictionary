@@ -18,7 +18,7 @@ from airdraw.categories import read_categories  # noqa: E402
 from airdraw.game.deck import Deck, card_target  # noqa: E402
 from airdraw.game.rounds import PLAYING, Game  # noqa: E402
 from airdraw.tracking.drawing import Drawing  # noqa: E402
-from airdraw.ui.game_view import GameView, render_word_card  # noqa: E402
+from airdraw.ui.game_view import GameView, render_word_card, render_word_strip  # noqa: E402
 
 FRAME = (640, 480)
 KEYS = ["n: new round", "x: skip", "y: guessed it", "r: swap roles", "p: pause", "u: undo", "c: clear",
@@ -145,6 +145,27 @@ def test_word_card():
     import inspect
     params = set(inspect.signature(GameView.render).parameters)
     assert not params & {"word", "target", "secret", "card_word"}
+
+
+def test_word_strip():
+    word, hidden, neutral = (render_word_strip(word="house"), render_word_strip(hidden_for="Anna"),
+                             render_word_strip())
+    for img in (word, hidden, neutral):
+        assert img.shape == (64, 1280, 3) and img.dtype == np.uint8
+    assert render_word_strip(word="cat", card_no=3, size=(300, 40)).shape == (40, 300, 3)
+    assert render_word_strip(word="x" * 80, card_no=12, size=(1, 1)).shape == (1, 1, 3)
+    # the three looks differ, and the word / card number / name change the pixels
+    assert not np.array_equal(word, hidden) and not np.array_equal(word, neutral)
+    assert not np.array_equal(hidden, neutral)
+    assert not np.array_equal(word, render_word_strip(word="cat"))
+    assert not np.array_equal(word, render_word_strip(word="house", card_no=7))
+    assert not np.array_equal(hidden, render_word_strip(hidden_for="Ben"))
+    # the hidden look ignores any card number (no word can reach it: word given -> word look)
+    assert np.array_equal(hidden, render_word_strip(hidden_for="Anna", card_no=7))
+    assert np.array_equal(neutral, render_word_strip(card_no=5))
+    # cached: equal pixels (and the cached array is read-only)
+    assert np.array_equal(word, render_word_strip(word="house")) and not word.flags.writeable
+    assert np.array_equal(hidden, render_word_strip(hidden_for="Anna"))
 
 
 # ---- leak safety -------------------------------------------------------------------------------------

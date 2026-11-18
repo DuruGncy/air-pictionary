@@ -203,5 +203,48 @@ def chart_onnx():
     print(f"  torch/onnx speedup {t[0]/t[1]:.2f}x; fp32/int8 size {s[1]/s[2]:.2f}x; dyn/fp32 {t[3]/t[1]:.1f}x slower")
 
 
+# ---------------------------------------------------------------- 5. learning curve
+def chart_learning_curve():
+    r = sorted(rows("training/learning_curve.csv"), key=lambda x: float(x["train_per_class"]))
+    n = np.array([float(x["train_per_class"]) for x in r])
+    qd = np.array([float(x["qd_test_top1"]) * 100 for x in r])
+    air = np.array([float(x["air_top1"]) * 100 for x in r])
+    lo = np.array([float(x["air_top1_lo"]) * 100 for x in r]); hi = np.array([float(x["air_top1_hi"]) * 100 for x in r])
+    c_qd, c_air = COL["cnn_28"], COL["rnn_seq"]
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.axhline(100 / 30, color="#777777", ls="--", lw=1)
+    ax.text(5.2, 100 / 30 + 1.5, "chance (1/30 = 3.3%)", fontsize=8.5, color="#555555", va="bottom")
+    ax.fill_between(n, lo, hi, color=c_air, alpha=0.15, lw=0)
+    ax.plot(n, air, color=c_air, lw=2, marker="o", ms=4, label="Air test (n=90, band = Wilson 95%)")
+    ax.plot(n, qd, color=c_qd, lw=2, marker="o", ms=4, label="Quick, Draw! test (n=30000)")
+    # game levels, labelled on the Quick, Draw! curve: label placed below-right of each point
+    offs = {"easy": (14, -26), "normal": (14, -26), "hard": (-62, -30)}
+    for x in r:
+        lv = x["level"]
+        if not lv:
+            continue
+        xv, yv = float(x["train_per_class"]), float(x["qd_test_top1"]) * 100
+        ax.scatter([xv], [yv], s=110, facecolor="white", edgecolor="#111", linewidth=2, zorder=5)
+        ax.annotate(f"{lv.upper()}\n{xv:.0f}/class, {yv:.0f}%", (xv, yv), xytext=offs[lv], textcoords="offset points",
+                    fontsize=8.5, fontweight="bold", ha="left",
+                    arrowprops={"arrowstyle": "-", "color": "#111", "lw": 0.8})
+    ax.set_xscale("log")
+    ax.set_xticks([5, 10, 30, 100, 300, 1000, 6000]); ax.set_xticklabels(["5", "10", "30", "100", "300", "1000", "6000"])
+    ax.minorticks_off()
+    ax.set_xlim(4, 8000); ax.set_ylim(0, 105)
+    ax.set_xlabel("Training images per class (log scale)"); ax.set_ylabel("Top-1 accuracy (%)")
+    ax.set_title(f"Same CNN, more training data: {qd[0]:.0f}% to {qd[-1]:.0f}%")
+    ax.legend(loc="lower right", fontsize=9, framealpha=0.95)
+    ax.text(0.5, 1.015, "Same architecture and recipe for every point, one seed each. The three AI levels are three points on this curve.",
+            transform=ax.transAxes, ha="center", va="bottom", fontsize=8.5, color="#444444")
+    ax.set_title(ax.get_title(), pad=22)
+    fig.tight_layout()
+    footer(fig, "results/training/learning_curve.csv")
+    save(fig, "learning_curve.png")
+    print("\n[learning_curve] train/class: QD % / air % (lo-hi)")
+    for x, q, a, l, h in zip(r, qd, air, lo, hi):
+        print(f"  {x['train_per_class']:>5s} {q:5.1f} / {a:5.1f} ({l:.1f}-{h:.1f}) {x['level']}")
+
+
 if __name__ == "__main__":
-    chart_air(); chart_early(); chart_latency(); chart_onnx()
+    chart_air(); chart_early(); chart_latency(); chart_onnx(); chart_learning_curve()

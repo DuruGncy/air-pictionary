@@ -5,14 +5,16 @@ number and clock), an AI panel (robot avatar, certainty meter, the words the AI 
 (the guesser's live video tile with a speaking ring and what they said), the drawing stage (the drawer's
 camera with the strokes, or a paper canvas) with a strip below it (who draws, card number, key bar), and
 the scenes title / intro / result / match_end drawn instead of / over the stage.
-``render_word_card(word, card_no)`` is the drawer's small PRIVATE window: the only function here that
-takes the secret word.
+``render_word_card(word, card_no)`` is the drawer's small PRIVATE window and ``render_word_strip(word=...)``
+the call-mode strip below ONE copy of the frame (routed by airdraw.game.session_ui.compose_call_views): the
+only two functions here that take the secret word. ``GameView.render`` never does.
 
 Leak-safety by construction. The view reads ONLY these inputs (everything else is never looked at):
   public_info  (Game.public_round_info): state, timed, elapsed, time_left, duration, timer_frac, result,
                score_humans (fallback score_friend), score_ai, card_no (int only),
                ai_said[*].label / .t_ms / .correct (entries with correct=True are dropped unless
-               state == "result"), ai_conf (only while state == "playing"),
+               state == "result"), ai_conf and ai_thinking (a bare bool: the AI decided on a word and
+               says it after its reaction delay) only while state == "playing",
                target  -> ONLY when state == "result".   ai_label / ai_history are never read.
   match        phase, round_no, first_to, t_phase_ms, intro_seconds_left, drawer_name, guesser_name,
                winner, rounds[*].{round_no, outcome, word, duration_s, drawer, guesser, ai_wrong},
@@ -24,6 +26,7 @@ Leak-safety by construction. The view reads ONLY these inputs (everything else i
   scoreboard   speaker only (scoreboard_spec), as the guesser-name fallback
   countdown    countdown_spec() (seconds, next drawer's name, paused)
   keys         keys_spec() (static strings)
+  difficulty   the AI level name, kept only if it is one of airdraw.game.difficulty.names() (a constant)
   strokes / camera / guesser_cam / frame_size: pixels and geometry only.
 All of it is reduced to hashable spec tuples first (``_inputs``); every panel is drawn from its spec only.
 
@@ -48,6 +51,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
+from airdraw.game.difficulty import names as _level_names
 from airdraw.tracking.drawing import render_strokes
 from airdraw.ui import anim as A
 from airdraw.ui import theme as T
@@ -62,6 +66,7 @@ MIN_W, MIN_H = 480, 270  # below this the frame is rendered at a larger size and
 PAPER = (236, 241, 245)  # canvas colour without a camera (BGR, warm white)
 PAPER_INK = (150, 140, 132)
 TITLE = "AIR PICTIONARY"
+THINK_MS = 300  # "thinking" dots step (the AI decided on a word and waits for its reaction delay)
 LIVE = None  # part key of a part redrawn every call
 
 
@@ -121,13 +126,14 @@ def _public(public_info):
         dur = _num(g("duration"))
         frac = tl / dur if dur else 0.0
     conf = _num(g("ai_conf")) if st == "playing" else None
+    thinking = st == "playing" and g("ai_thinking") is True
     res = g("result") if st == "result" and g("result") in OUTCOMES else None
     return SimpleNamespace(
         present=info is not None, state=st, elapsed=max(0.0, _num(g("elapsed")) or 0.0),
         timed=tl is not None, time_left=None if tl is None else max(0.0, tl),
         frac=None if frac is None else min(1.0, max(0.0, frac)),
         result=res, score_h=sh, score_ai=_int(g("score_ai")), card=card, said=tuple(said[-MAX_SAID:]),
-        conf=None if conf is None else min(1.0, max(0.0, conf)),
+        conf=None if conf is None else min(1.0, max(0.0, conf)), thinking=thinking,
         target=_text(g("target"), 24) if st == "result" else None)  # the ONLY read of the word
 
 
@@ -404,11 +410,20 @@ def _draw_vs_centre(v, spec):
 
 
 def _draw_ai_head(v, spec):
-    status, u = spec
+    status, level, hot, u = spec
     h, w = v.shape[:2]
-    T.draw_text(v, "AI", 0, h // 2, _fs(u, 24), T.AI, anchor="lm")
+    fs = _fs(u, 24)
+    T.draw_text(v, "AI", 0, h // 2, fs, T.AI, anchor="lm")
+    x = T.text_size("AI", fs)[0] + _px(u, 8)
+    if level:  # small, unobtrusive level tag next to the name
+        lfs = _fs(u, 12)
+        lw, lh = T.text_size(level.upper(), lfs)[0] + _px(u, 14), min(h - 2, _px(u, 20))
+        T.blit(v, T.pill(lw, lh, T.PANEL, T.OUTLINE, 1), x, (h - lh) // 2)
+        T.draw_text(v, level.upper(), x + lw // 2, h // 2, lfs, T.MUTED, anchor="mm")
+        x += lw + _px(u, 8)
     if status:
-        T.draw_text(v, status, w, h // 2, _fs(u, 15), T.MUTED, "regular", anchor="rm", max_w=w * 0.7)
+        T.draw_text(v, status, w, h // 2, _fs(u, 15), T.AI if hot else T.MUTED, "bold" if hot else "regular",
+                    anchor="rm", max_w=max(8, min(w * 0.7, w - x)))
 
 
 def _draw_ai_say(v, spec):
@@ -428,6 +443,16 @@ def _draw_ai_say(v, spec):
         fill, border, tcol, text, fs = T.PANEL_RAISED, T.WRONG, T.TEXT, f"{word}?", _fs(u, 28)
     elif kind == "react":  # result mood line: the AI did not win
         fill, border, tcol, text, fs = T.PANEL_RAISED, T.OUTLINE, T.MUTED, word, _fs(u, 24)
+    elif kind == "think":  # decided, waiting for its reaction delay: three dots, one lit (strike = phase)
+        T.blit(v, T.speech_bubble(bw, bh, T.PANEL_RAISED, "left", T.AI, 2), x, y)
+        r = max(2, _px(u, 6))
+        cx0, cy = x + T.TAIL + (bw - T.TAIL) // 2, y + bh // 2
+        for i in range(3):
+            lit = i == int(strike)
+            rr = r + (max(1, _px(u, 2)) if lit else 0)
+            T.blit(v, T.circle(rr, T.AI if lit else T.mix(T.AI, T.PANEL_RAISED, 0.6)),
+                   cx0 + (i - 1) * 3 * r - rr, cy - rr)
+        return
     else:  # "wait": nothing said yet
         fill, border, tcol, text, fs = T.PANEL_RAISED, T.OUTLINE, T.MUTED, "…", _fs(u, 28)
     T.blit(v, T.speech_bubble(bw, bh, fill, "left", border, 2 if border else 0), x, y)
@@ -790,7 +815,7 @@ def _draw_bottom_keys(img, keys, u):
 
 
 def _base_title(spec):
-    _, W, H, first_to, drawer, guesser, keys = spec
+    _, W, H, first_to, drawer, guesser, keys, level = spec
     u = min(W / 1280.0, H / 720.0)
     img = _scene_bg(W, H, T.HUMANS, T.AI)
     cx = W // 2
@@ -817,6 +842,9 @@ def _base_title(spec):
                     max_w=int(W * 0.4))
     T.draw_text(img, "the doodle classifier", rx, ly + _px(u, 36), _fs(u, 20), T.MUTED, "regular", anchor="mm",
                 max_w=int(W * 0.4))
+    if level:
+        T.draw_text(img, f"level: {level}", rx, ly + _px(u, 64), _fs(u, 16), T.MUTED, "regular", anchor="mm",
+                    max_w=int(W * 0.4))
     if first_to:
         t = f"FIRST TO {first_to}"
         fs = _fs(u, 22)
@@ -936,14 +964,14 @@ class GameView:
     # -- public -----------------------------------------------------------------------------------
     def render(self, strokes, public_info, *, now_ms, voice_ui=None, size=(1280, 720), frame_size=None,
                camera=None, scoreboard=None, countdown=None, keys=None, match=None, people=None,
-               human_said=None, guesser_cam=None, say_threshold=0.95) -> np.ndarray:
+               human_said=None, guesser_cam=None, say_threshold=0.95, difficulty=None) -> np.ndarray:
         try:
             W, H = max(1, int(size[0])), max(1, int(size[1]))
         except (TypeError, ValueError, IndexError):
             W, H = 1280, 720
         kw = dict(now_ms=now_ms, voice_ui=voice_ui, frame_size=frame_size, camera=camera, scoreboard=scoreboard,
                   countdown=countdown, keys=keys, match=match, people=people, human_said=human_said,
-                  guesser_cam=guesser_cam, say_threshold=say_threshold)
+                  guesser_cam=guesser_cam, say_threshold=say_threshold, difficulty=difficulty)
         if W < MIN_W or H < MIN_H:
             return self._render_small(strokes, public_info, W, H, kw)
         self._small = None
@@ -971,7 +999,7 @@ class GameView:
     # -- inputs -> whitelisted namespace -------------------------------------------------------------
     @staticmethod
     def _inputs(public_info, W, H, *, now_ms, voice_ui, frame_size, camera, scoreboard, countdown, keys, match,
-                people, human_said, guesser_cam, say_threshold):
+                people, human_said, guesser_cam, say_threshold, difficulty):
         pub = _public(public_info)
         m = _match(match, pub.state)
         pp = people if isinstance(people, dict) else {}
@@ -990,7 +1018,8 @@ class GameView:
             cd=_safe(countdown_spec, countdown) if isinstance(countdown, dict) else None,
             ks=_safe(keys_spec, keys) if isinstance(keys, (list, tuple)) else None,
             cam=_frame(camera), gcam=_frame(guesser_cam),
-            thr=None if thr is None else min(1.0, max(0.0, thr)))
+            thr=None if thr is None else min(1.0, max(0.0, thr)),
+            level=difficulty if isinstance(difficulty, str) and difficulty in _level_names() else None)
 
     # -- composition ---------------------------------------------------------------------------------
     def _compose(self, W, H, base_key, base_fn, parts_fn):
@@ -1048,7 +1077,7 @@ class GameView:
 
     def _plan_title(self, c):
         m = c.m
-        key = ("title", c.W, c.H, m.first_to if m else None, c.drawer, c.guesser, c.ks)
+        key = ("title", c.W, c.H, m.first_to if m else None, c.drawer, c.guesser, c.ks, c.level)
         text = countdown_text(c.cd) or "press n to start"
         pulse = self._pulse_part(c, text, T.TEXT)
         return key, lambda: _base_title(key), lambda: [pulse]
@@ -1126,8 +1155,8 @@ class GameView:
         mood = "idle"
         if c.scene == "result" or pub.state == "result":
             mood = "happy" if outcome == "ai" else "sad" if outcome == "friend" else "idle"
-        elif playing:
-            mood = "thinking"
+        elif playing and pub.thinking:
+            mood = "thinking"  # decided on a word, waiting for its reaction delay
         resultish = c.scene == "result" or pub.state == "result"
         chip_words = said[:-1]
         if said and resultish and not said[-1][2]:
@@ -1135,6 +1164,9 @@ class GameView:
             chip_words = said
             react = "so close…" if outcome == "friend" else None
             say = (mood, "react" if react else None, react, 0, 1.0, 0.0, u)
+        elif playing and pub.thinking:  # the said words stay as chips; the bubble shows the thinking dots
+            chip_words = said
+            say = (mood, "think", None, 0, 1.0, int(now // THINK_MS) % 3, u)
         elif said:
             lab, t, corr = said[-1]
             a = age(t)
@@ -1142,20 +1174,22 @@ class GameView:
             s = 1.0 if a is None else max(0.2, _q(A.pop(a, 0, 240), 0.05))
             dx = 0 if (a is None or corr) else int(round(A.shake(a, 200, 400, 7 * u)))
             strike = 1.0 if (a is None or corr) else _q(A.ease_out_cubic(A.progress(a, 250, 250)), 0.1)
-            if mood == "thinking" and a is not None and a < 1200:
+            if playing and a is not None and a < 1200:
                 mood = "speaking"
             say = (mood, kind, lab, dx, s, strike, u)
         else:
             say = (mood, "wait" if playing else None, None, 0, 1.0, 0.0, u)
         if c.scene == "result" or pub.state == "result":
             status = {"ai": "got it!", "friend": "beaten!"}.get(outcome, "round over")
+        elif playing and pub.thinking:
+            status = "thinking" + "." * (1 + int(now // THINK_MS) % 3)
         elif playing:
-            status = "thinking" + "." * (1 + int(now // 400) % 3)
+            status = "watching"
         elif c.scene == "intro":
             status = "get ready"
         else:
             status = "waiting"
-        parts.append(_cached("ai_head", L.ai_head, (status, u), _draw_ai_head))
+        parts.append(_cached("ai_head", L.ai_head, (status, c.level, playing and pub.thinking, u), _draw_ai_head))
         parts.append(_cached("ai_say", L.ai_say, say, _draw_ai_say))
         iw = L.ai_meter[2]
         conf = pub.conf
@@ -1449,4 +1483,71 @@ def render_word_card(word, card_no=None, size=(420, 180)) -> np.ndarray:
     T.draw_text(img, ws, W // 2, y + hw // 2, wsz, T.HUMANS, anchor="mm")
     y += hw + gap
     T.draw_text(img, sub, W // 2, y + hs // 2, sub_fs, T.MUTED, sub_w, anchor="mm", max_w=W - 4 * m)
+    return img
+
+
+# ---- the call-mode word strip (appended below a copy of the game frame) ---------------------------
+STRIP_LOOKS = ("word", "hidden", "neutral")
+
+
+def render_word_strip(word=None, card_no=None, hidden_for=None, size=(1280, 64)) -> np.ndarray:
+    """A horizontal strip (BGR uint8, exactly ``size`` = (w, h)) for the call-mode views, in one of 3 looks:
+
+      word     ``word`` given: "YOUR WORD" + the word large (+ "CARD N" if ``card_no`` is an int) +
+               "keep it secret". The SECRET look: only for the drawer's own view.
+      hidden   no word, ``hidden_for`` given: "<hidden_for> is drawing - word hidden". Depends ONLY on
+               ``hidden_for`` and ``size`` (card_no is ignored too).
+      neutral  neither: the empty themed strip.
+
+    Cached (lru_cache on the normalised args): repeated calls return the SAME read-only array; copy it
+    before drawing on it."""
+    try:
+        W, H = max(1, int(size[0])), max(1, int(size[1]))
+    except (TypeError, ValueError, IndexError):
+        W, H = 1280, 64
+    w = _text(word, 32)
+    if w is not None:
+        has_no = isinstance(card_no, (int, np.integer)) and not isinstance(card_no, bool)
+        return _word_strip("word", w, int(card_no) if has_no else None, W, H)
+    h = _name(hidden_for)
+    if h is not None:
+        return _word_strip("hidden", h, None, W, H)
+    return _word_strip("neutral", None, None, W, H)
+
+
+@lru_cache(maxsize=16)
+def _word_strip(look, text, card_no, W, H):
+    u = min(W / 1280.0, H / 64.0) if W >= 640 else H / 64.0
+    img = _fill(W, H, T.STAGE)
+    m = max(1, _px(u, 4))
+    accent = T.HUMANS if look == "word" else T.OUTLINE
+    if W < 2 * m + 64 or H < 2 * m + 16:  # too small for text: the plain fill
+        img.setflags(write=False)
+        return img
+    T.blit(img, T.rounded_rect(W - 2 * m, H - 2 * m, _px(u, 14), T.PANEL, accent, max(1, _px(u, 2))), m, m)
+    cy, pad = H // 2, m + _px(u, 18)
+    if look == "word":
+        x, x1 = pad, W - pad
+        lab_fs, sub_fs = _fs(u, 15), _fs(u, 15)
+        T.draw_text(img, "YOUR WORD", x, cy, lab_fs, T.MUTED, anchor="lm")
+        x += T.text_size("YOUR WORD", lab_fs)[0] + _px(u, 16)
+        sub = "keep it secret"
+        sw = T.text_size(sub, sub_fs, "regular")[0]
+        right = x1 - sw - _px(u, 16)
+        if right - x > 4 * sw:  # room for the subtitle at the right end
+            T.draw_text(img, sub, x1, cy, sub_fs, T.MUTED, "regular", anchor="rm")
+            x1 = right
+        if card_no is not None:
+            t = f"CARD {card_no}"
+            fs = _fs(u, 16)
+            pw, ph = T.text_size(t, fs)[0] + _px(u, 22), min(H - 2 * m - 4, _px(u, 30))
+            T.blit(img, T.pill(pw, ph, T.PANEL_RAISED, T.OUTLINE, 1), x1 - pw, cy - ph // 2)
+            T.draw_text(img, t, x1 - pw // 2, cy, fs, T.TEXT, anchor="mm")
+            x1 -= pw + _px(u, 16)
+        ws, wsz, _ = _fit(text.upper(), _fs(u, 38), max(1, x1 - x))
+        T.draw_text(img, ws, x, cy, wsz, T.HUMANS, anchor="lm")
+    elif look == "hidden":
+        T.draw_text(img, f"{text} is drawing - word hidden", W // 2, cy, _fs(u, 20), T.MUTED, "regular",
+                    anchor="mm", max_w=W - 2 * pad)
+    img.setflags(write=False)
     return img

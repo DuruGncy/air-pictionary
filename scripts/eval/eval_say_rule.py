@@ -32,15 +32,35 @@ Grid: threshold {0.5, 0.7, 0.9, 0.95, 0.99} x lock_frames {1, 3, 5}, plus the OL
 classifications; wrong labels are never said), re-implemented in `old_rule_lock` because the new
 Game says wrong words at 0.5 too.
 
-Usage: .venv\\Scripts\\python.exe scripts/eval/eval_say_rule.py [--qd-per-class 50] [--workers N]
-Outputs: results/calibration/say_rule_per_drawing.csv, results/calibration/say_rule.csv,
-         results/calibration/say_rule.md
+Reaction-delay axis (the optional `--ai-delay` reaction delay, independent of the difficulty levels, which
+are models): the real `Game` with `say_delay_ms` in DELAYS_S at 0.95 x 3 on the air TEST set only, `tick(t)`
+before every classification at the saved point times so a pending say fires at its due time (also across
+pen-up pauses: it is stamped at the due time, not at the next point). A say still pending after the LAST
+point is reported separately ("would say after the last point": live the drawer would still be there).
+Written to results/calibration/difficulty<tag>.md / .csv; the say_rule.* outputs above are unchanged by it.
+
+Output tag: `--tag` is appended to every output stem (say_rule<tag>.md, ...). With the default model and no
+tag the documented files are written; with another `--model` and no `--tag` the tag defaults to
+"_<model stem>", so a rung run never overwrites the documented files.
+
+Usage: .venv\\Scripts\\python.exe scripts/eval/eval_say_rule.py [--qd-per-class 50] [--workers N] [--difficulty-only]
+                                         [--model models/X.pt] [--tag _X] [--no-delay]
+       .venv\\Scripts\\python.exe scripts/eval/eval_say_rule.py --levels-table   (combine the per-rung runs)
+       .venv\\Scripts\\python.exe scripts/eval/eval_say_rule.py --matched-table  (REJECTED experiment, earlier models)
+Outputs: results/calibration/say_rule_per_drawing<tag>.csv, results/calibration/say_rule<tag>.csv,
+         results/calibration/say_rule<tag>.md, results/calibration/difficulty<tag>.csv,
+         results/calibration/difficulty<tag>.md (--difficulty-only: air only, just the two difficulty files;
+         --no-delay: no difficulty files); --levels-table: results/calibration/levels_say_rule.md / .csv;
+         --matched-table: results/calibration/levels_say_rule_matched.md / .csv (REJECTED experiment: the
+         EARLIER level models N = 26 / 70 + cnn_28_aug, scripts/eval/level_thresholds.py MODELS_REJECTED, at the
+         thresholds of results/calibration/level_thresholds.csv, air only)
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -54,7 +74,7 @@ sys.path.insert(0, str(ROOT))
 
 from airdraw.game.rounds import PLAYING, Game  # noqa: E402
 from airdraw.ml.prefix import n_points, prefix_strokes  # noqa: E402
-from airdraw.paths import AIR, MODELS, RESULTS_CALIBRATION  # noqa: E402
+from airdraw.paths import AIR, MODELS, RESULTS_CALIBRATION, rel  # noqa: E402
 from airdraw.stats import wilson  # noqa: E402
 
 RESULTS = RESULTS_CALIBRATION
@@ -62,6 +82,8 @@ THRESHOLDS = (0.5, 0.7, 0.9, 0.95, 0.99)
 LOCK_FRAMES = (1, 3, 5)
 OLD_T, OLD_LF = 0.5, 3
 TOPK = 3
+DELAYS_S = (0, 1, 2, 3, 4, 6)  # reaction delays replayed (s)
+DELAY_T, DELAY_LF = 0.95, 3     # the live say rule
 CADENCE = ("one classification per new raw point (play.py classifies when the drawing changed, ~1 per "
            "camera frame while the pen is down); pen-up pauses add none; pen-down backfill / pen-up "
            "tail drop not modelled")
@@ -113,6 +135,46 @@ def replay_game(probs: np.ndarray, class_names, target: str, threshold: float, l
     hit = next((e for e in said if e["correct"]), None)
     return {"said": said, "k_target": hit["k"] if hit else None,
             "t_target_ms": hit["t_ms"] if hit else None}
+
+
+def replay_delay(probs: np.ndarray, class_names, target: str, threshold: float, lock_frames: int,
+                 delay_ms: float, times_ms) -> dict:
+    """Drive the real `Game` with a reaction delay: before classification k (at times_ms[k-1]) `tick` fires
+    any pending say that came due (stamped at its due time), then `update` feeds the classification.
+
+    Returns {"said": [{"label", "t_ms", "t_decided_ms", "k_decided", "correct"}...], "target": the target
+    entry or None, "n_cancelled", "pending_end": None or {"label", "correct", "t_decided_ms", "due_ms",
+    "k_decided"} (a say still pending after the last point)}.
+    """
+    g = Game(class_names, threshold=threshold, lock_frames=lock_frames, say_delay_ms=delay_ms)
+    g.start(0.0, target=target)
+    said = []
+    k_of = {}  # label -> prefix k at which its latest pending say was armed (one pending at a time, each
+    #            label said once, so the latest arming of a label is the one that can fire)
+    last_pending = None
+    for i in range(len(probs)):
+        now = float(times_ms[i])
+        g.tick(now)
+        if g.state == PLAYING:
+            g.update(now, topk(probs[i], class_names), i + 1)
+            if g.pending is not None and g.pending is not last_pending:
+                k_of[g.pending["label"]] = i + 1
+            last_pending = g.pending
+        while len(g.ai_said) > len(said):
+            e = g.ai_said[len(said)]
+            delayed = "t_decided_ms" in e
+            # delay 0: said in this very update (k = i + 1); delayed: the k at which it was armed
+            said.append({"label": e["label"], "t_ms": e["t_ms"], "t_decided_ms": e.get("t_decided_ms", e["t_ms"]),
+                         "k_decided": k_of.get(e["label"]) if delayed else i + 1, "correct": e["correct"]})
+        if g.state != PLAYING:
+            break
+    pend = None
+    if g.state == PLAYING and g.pending is not None:
+        pd = g.pending
+        pend = {"label": pd["label"], "correct": pd["label"] == target, "t_decided_ms": pd["t_decided_ms"],
+                "due_ms": pd["due_ms"], "k_decided": k_of.get(pd["label"])}
+    return {"said": said, "target": next((e for e in said if e["correct"]), None),
+            "n_cancelled": g.n_say_cancelled, "pending_end": pend}
 
 
 def old_rule_lock(probs: np.ndarray, class_names, target: str, threshold: float = OLD_T,
@@ -203,6 +265,326 @@ def iqr(s, key, scale=1.0, fmt="{:.0f}", unit=""):
     return f"{f(s[key + '_median'])} ({f(s[key + '_q1'])}-{f(s[key + '_q3'])})"
 
 
+# ----------------------------------------------------------------------------- reaction-delay axis (--ai-delay)
+def difficulty_rows(air, air_probs, names) -> list[dict]:
+    """Per-drawing rows for every delay in DELAYS_S (air TEST, 0.95 x 3)."""
+    rows = []
+    for d in DELAYS_S:
+        for r, P in zip(air, air_probs):
+            times = point_times(r["drawing"])
+            if times is None:
+                continue
+            n = len(P)
+            out = replay_delay(P, names, r["word"], DELAY_T, DELAY_LF, 1000.0 * d, times)
+            tg, pe = out["target"], out["pending_end"]
+            wrong = [e for e in out["said"] if not e["correct"]]
+            rows.append({
+                "delay_s": d, "id": r["id"], "target": r["word"], "n_points": n,
+                "duration_s": round(times[-1] / 1000, 3),
+                "said_target": int(tg is not None),
+                "t_target_s": "" if tg is None else round(tg["t_ms"] / 1000, 3),
+                "t_decided_s": "" if tg is None else round(tg["t_decided_ms"] / 1000, 3),
+                "frac_decided": "" if tg is None or tg["k_decided"] is None else round(tg["k_decided"] / n, 5),
+                "n_wrong": len(wrong), "n_cancelled": out["n_cancelled"],
+                "pending_end": int(pe is not None), "pending_end_target": int(pe is not None and pe["correct"]),
+                "pending_end_due_after_last_s": "" if pe is None else round((pe["due_ms"] - times[-1]) / 1000, 3),
+                # when the target is (or, pending at the end, would be) said: live-relevant if the drawer stays
+                "t_say_or_due_s": (round(tg["t_ms"] / 1000, 3) if tg is not None else
+                                   round(pe["due_ms"] / 1000, 3) if pe is not None and pe["correct"] else ""),
+                "said_seq": fmt_said(out["said"], n, True),
+            })
+    return rows
+
+
+def difficulty_summary(rows) -> list[dict]:
+    out = []
+    for d in DELAYS_S:
+        rs = [r for r in rows if r["delay_s"] == d]
+        n = len(rs)
+        hit = [r for r in rs if r["said_target"]]
+        k = len(hit)
+        lo, hi = wilson(k, n)
+        kp = sum(r["pending_end_target"] for r in rs)
+        lo2, hi2 = wilson(k + kp, n)
+        nw = np.array([r["n_wrong"] for r in rs], float)
+        kw = int((nw >= 1).sum())
+        wlo, whi = wilson(kw, n)
+        ts = [r["t_target_s"] for r in hit]
+        tsd = [r["t_say_or_due_s"] for r in rs if r["t_say_or_due_s"] != ""]
+        tdec = [r["t_decided_s"] for r in hit]
+        fr = [r["frac_decided"] for r in hit if r["frac_decided"] != ""]
+        out.append({
+            "delay_s": d, "threshold": DELAY_T, "lock_frames": DELAY_LF, "n": n,
+            "said_target_k": k, "said_target": k / n, "said_target_lo": lo, "said_target_hi": hi,
+            "pending_end_target_k": kp, "said_or_pending_target_k": k + kp, "said_or_pending_target": (k + kp) / n,
+            "said_or_pending_target_lo": lo2, "said_or_pending_target_hi": hi2,
+            "time_s_median": q(ts, 50), "time_s_q1": q(ts, 25), "time_s_q3": q(ts, 75),
+            "decided_s_median": q(tdec, 50),
+            "say_or_due_s_median": q(tsd, 50), "say_or_due_s_q1": q(tsd, 25), "say_or_due_s_q3": q(tsd, 75),
+            "frac_decided_median": q(fr, 50), "frac_decided_q1": q(fr, 25), "frac_decided_q3": q(fr, 75),
+            "wrong_mean": float(nw.mean()), "any_wrong_k": kw, "any_wrong": kw / n, "any_wrong_lo": wlo,
+            "any_wrong_hi": whi,
+            "cancelled_mean": float(np.mean([r["n_cancelled"] for r in rs])),
+            "cancelled_total": int(sum(r["n_cancelled"] for r in rs)),
+            "pending_end_k": int(sum(r["pending_end"] for r in rs)),
+        })
+    return out
+
+
+def write_difficulty(summ, model, backend, n_air, ref95, results=RESULTS, tag: str = "") -> list[str]:
+    """difficulty<tag>.csv (summary per delay) + difficulty<tag>.md. `ref95` = the say_any 0.95 x 3 air summary
+    of the main grid (or None): the delay-0 row must reproduce it."""
+    results.mkdir(parents=True, exist_ok=True)
+    with open(results / f"difficulty{tag}.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(summ[0]))
+        w.writeheader()
+        for r in summ:
+            w.writerow({k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()})
+    d0 = summ[0]
+    md = ["## Optional AI reaction delay (`--ai-delay`): replay (air TEST)", "",
+          f"Model `{model}`, backend `{backend}`. The real `airdraw.game.rounds.Game` with the live say rule "
+          f"({DELAY_T} x {DELAY_LF}: top-1 at p >= {DELAY_T} for {DELAY_LF} consecutive classifications) and "
+          "a reaction delay `say_delay_ms`: the AI decides, then says the word that much later; a new "
+          "classification with another top-1 (or empty) cancels the pending say, a dip below the threshold of "
+          "the same label does not. Driven point by point at the saved point times of the frozen air TEST set "
+          f"(n = {n_air}, data/air, report only, nothing tuned on it), `tick(t)` before every classification so a "
+          "pending say fires at its due time, also across pen-up pauses. "
+          f"Cadence: {CADENCE}. Times in seconds since the first point; Wilson 95% CIs; IQR = q1-q3 over the "
+          "drawings where the target was said.", "",
+          "| delay s | says target [95% CI] | + pending at end (would say after the last point) "
+          "| says or would say [95% CI] | time to target s, median (IQR) | says or would say at s, median (IQR) "
+          "| decided at s, median "
+          "| frac drawn at decision, median (IQR) | wrong words mean | >= 1 wrong [95% CI] "
+          "| cancelled pending says / drawing | pending at end (any word) |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in summ:
+        dec = r["decided_s_median"]
+        md.append(f"| {r['delay_s']} | {ci(r, 'said_target')} | {r['pending_end_target_k']} | "
+                  f"{ci(r, 'said_or_pending_target')} | {iqr(r, 'time_s', 1, '{:.1f}')} | "
+                  f"{iqr(r, 'say_or_due_s', 1, '{:.1f}')} | "
+                  f"{'-' if dec != dec else f'{dec:.1f}'} | "
+                  f"{iqr(r, 'frac_decided', 100, '{:.0f}', '%')} | {r['wrong_mean']:.2f} | {ci(r, 'any_wrong')} | "
+                  f"{r['cancelled_mean']:.2f} | {r['pending_end_k']} |")
+    md.append("")
+    if ref95 is not None:
+        same = (d0["said_target_k"] == ref95["said_target_k"] and abs(d0["wrong_mean"] - ref95["wrong_mean"]) < 1e-9
+                and (d0["time_s_median"] == ref95["time_s_median"]
+                     or (d0["time_s_median"] != d0["time_s_median"] and ref95["time_s_median"] != ref95["time_s_median"])))
+        md.extend([f"Sanity: delay 0 = the say_any 0.95 x 3 air row of `say_rule.md` (says target "
+                   f"{ref95['said_target_k']}/{ref95['n']}, time median {ref95['time_s_median']:.1f} s, wrong words "
+                   f"{ref95['wrong_mean']:.2f}): {'PASS' if same else 'FAIL'}.", ""])
+    md.extend([
+        "Columns: 'says target' = said before the finished drawing ends; 'pending at end' = decided on the "
+        "target but the drawing ended within the delay; 'time to target' is over the drawings where it was said "
+        "in time only (survivor bias: long delays drop the drawings that end soon after the decision, so this "
+        "median understates the delay's effect); 'says or would say at' adds the due time of the pending-at-end "
+        "target (decided + delay), the live-relevant time if the drawer simply stays; 'decided at' = when the "
+        "AI made up its mind (said-in-time drawings).", "",
+        "**Reading:** a delay moves the AI's say later by about the delay itself, but not exactly: during the "
+        "delay the drawing goes on, and a new top-1 cancels the decided word (the AI 'changes its mind'), which "
+        "can cost it the target (if the target is cancelled and never re-armed) or save it a wrong word (a "
+        "wrong word is cancelled before it is said). The time to target is measured from the first point, so "
+        "it already includes the delay.", "",
+        "**Caveats:** (a) FINISHED drawings, no human racing: live the human can win during the delay, which is "
+        "the point of the delay, so these are the AI's upper bounds per drawing; (b) a say still pending after "
+        "the last point is counted separately ('would say after the last point'): live the drawer would still "
+        "be there (and might keep drawing), the replay just ends; (c) the drawer cannot react to the AI here "
+        "(live a wrong word or the thinking dots may change how they draw); (d) n = 90 air drawings: read the "
+        "CIs; (e) cadence as stated above (one classification per raw point); (f) the delay is an optional "
+        "setting (`--ai-delay`), not a difficulty level; no live rounds with it, nothing here is verified live.", ""])
+    (results / f"difficulty{tag}.md").write_text("\n".join(md), encoding="utf-8")
+    return md
+
+
+# ----------------------------------------------------------------------------- learning-curve levels
+def levels_table(results=RESULTS):
+    """One row per ladder rung (results/training/learning_curve.csv order) plus the copied level files:
+    the say_any 0.95 x 3 air TEST row of each say_rule<tag>.csv. Written to levels_say_rule.md / .csv."""
+    from airdraw.paths import RESULTS_TRAINING
+
+    with open(RESULTS_TRAINING / "learning_curve.csv", encoding="utf-8") as f:
+        curve = list(csv.DictReader(f))
+    entries = [(r["model"], r["train_per_class"], r["level"], r["qd_val_top1"]) for r in curve]
+    by_level = {r["level"]: r for r in curve if r["level"]}
+    for lv in ("normal", "easy"):  # the copies must replay identically to their source rung
+        if lv in by_level:
+            entries.append((f"cnn_28_{lv}", by_level[lv]["train_per_class"], f"{lv} (copy)", by_level[lv]["qd_val_top1"]))
+    rows = []
+    for stem, npc, lv, val in entries:
+        f = results / ("say_rule.csv" if stem == "cnn_28_aug" else f"say_rule_{stem}.csv")
+        if not f.exists():
+            print(f"missing {f}, skipped")
+            continue
+        with open(f, encoding="utf-8") as fh:
+            s = next(r for r in csv.DictReader(fh) if r["set"] == "air" and r["rule"] == "say_any"
+                     and float(r["threshold"]) == DELAY_T and int(r["lock_frames"]) == DELAY_LF)
+        fl = {k: float(v) for k, v in s.items() if k not in ("set", "rule", "top_wrong_pairs")}
+        head = f.with_suffix(".md").read_text(encoding="utf-8")
+        m = re.search(r"backend `([^`]+)`", head)
+        rows.append({"model": stem, "backend": m.group(1) if m else "?", "train_per_class": int(npc), "level": lv,
+                     "qd_val_top1": float(val),
+                     "n": int(fl["n"]), "said_target_k": int(fl["said_target_k"]), "said_target": fl["said_target"],
+                     "said_target_lo": fl["said_target_lo"], "said_target_hi": fl["said_target_hi"],
+                     "time_s_median": fl["time_s_median"], "frac_median": fl["frac_median"],
+                     "wrong_mean": fl["wrong_mean"], "any_wrong_k": int(fl["any_wrong_k"]), "any_wrong": fl["any_wrong"],
+                     "any_wrong_lo": fl["any_wrong_lo"], "any_wrong_hi": fl["any_wrong_hi"],
+                     "wrong_before_target": fl["wrong_before_target"],
+                     "said_nothing_k": int(fl["said_nothing_k"]), "said_nothing": fl["said_nothing"],
+                     "said_nothing_lo": fl["said_nothing_lo"], "said_nothing_hi": fl["said_nothing_hi"],
+                     "top_wrong_pairs": s["top_wrong_pairs"]})
+    with open(results / "levels_say_rule.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()})
+    md = ["## AI say rule per learning-curve rung (air TEST, 0.95 x 3)", "",
+          "Each rung of `results/training/learning_curve.md` replayed point by point through the real "
+          "`airdraw.game.rounds.Game` by `scripts/eval/eval_say_rule.py --model models/<rung>.pt`. Backend per row: "
+          "the ladder rungs run on torch (they have no .onnx), the live files (cnn_28_aug = the documented "
+          "`say_rule.csv`, cnn_28_normal / cnn_28_easy = copies of their rung) on ONNX fp32 as live; each "
+          "'(copy)' row must equal its source rung, which doubles as a torch-vs-ONNX check of the whole replay. "
+          "Rule: top-1 at p >= "
+          f"{DELAY_T} for {DELAY_LF} consecutive classifications, any label, each once, the target ends the round. "
+          f"Cadence: {CADENCE}. Frozen air TEST set data/air, report only (the levels were chosen on QD validation). "
+          "Wilson 95% CIs; medians over the drawings where the target was said. FINISHED drawings, no human "
+          "racing: upper bounds on AI wins and wrong words heard.", "",
+          "| level | N / class | backend | QD val top-1 | says target [95% CI] | time to target s, median "
+          "| frac drawn at target, median | wrong words / drawing | >= 1 wrong [95% CI] | wrong before target "
+          "| says nothing [95% CI] | top wrong pairs |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        tm = r["time_s_median"]
+        md.append(f"| {('**' + r['level'] + '**') if r['level'] else ''} | {r['train_per_class']} | {r['backend']} | "
+                  f"{pct(r['qd_val_top1'])} | {ci(r, 'said_target')} | "
+                  f"{'-' if tm != tm else f'{tm:.1f}'} | "
+                  f"{pct(r['frac_median'])} | {r['wrong_mean']:.2f} | {ci(r, 'any_wrong')} | "
+                  f"{pct(r['wrong_before_target'])} | {ci(r, 'said_nothing')} | {r['top_wrong_pairs'] or '-'} |")
+    md.append("")
+    (results / "levels_say_rule.md").write_text("\n".join(md), encoding="utf-8")
+    print("\n".join(md))
+
+
+# ----------------------------------------------------------------------------- per-level thresholds (matched)
+def air_rule_rows(air, air_probs, names, t: float, lf: int) -> list[dict]:
+    """Per-drawing say_any rows (the fields `summarize` reads) for one threshold x lock_frames on air."""
+    rows = []
+    for r, P in zip(air, air_probs):
+        n = len(P)
+        times = point_times(r["drawing"])
+        out = replay_game(P, names, r["word"], t, lf, times)
+        said, k_t = out["said"], out["k_target"]
+        wrong = [e for e in said if not e["correct"]]
+        final = topk(P[-1], names, 1)[0]
+        rows.append({"id": r["id"], "target": r["word"], "n_points": n,
+                     "said_seq": fmt_said(said, n, times is not None),
+                     "said_target": int(k_t is not None),
+                     "frac_target": "" if k_t is None else round(k_t / n, 5),
+                     "t_target_s": "" if (k_t is None or times is None) else round(times[k_t - 1] / 1000, 3),
+                     "n_wrong": len(wrong), "wrong_before_target": int(k_t is not None and len(wrong) > 0),
+                     "said_nothing": int(len(said) == 0),
+                     "wrong_pairs": ";".join(f"{r['word']}->{e['label']}" for e in wrong),
+                     "final_correct_conf": int(final[0] == r["word"] and final[1] >= t)})
+    return rows
+
+
+def matched_table(air_path, backend: str, workers: int, results=RESULTS):
+    """REJECTED experiment, kept as a negative result: each EARLIER level model (the rungs of
+    scripts/eval/level_thresholds.py MODELS_REJECTED: N = 26 / 70 + cnn_28_aug, NOT difficulty.LEVELS) at the
+    thresholds of results/calibration/level_thresholds.csv (matched eagerness, chosen on QD validation), plus
+    the 50% / 60% coverage reference rows for easy / normal and a fixed-0.95 check row per level that must equal
+    the existing say_rule[_<rung>].csv air row. Backend: `backend` when the model has that ONNX file, else torch
+    (the rungs have no .onnx). Air TEST only, report only. Written to levels_say_rule_matched.md / .csv."""
+    from airdraw.ml.classifier import load_classifier, onnx_path
+    from airdraw.ml.dataset import load_air
+    from scripts.eval.level_thresholds import MODELS_REJECTED
+
+    lf = 3
+    with open(results / "level_thresholds.csv", encoding="utf-8") as f:
+        thr_rows = list(csv.DictReader(f))
+    by = {(r["rule"], r["level"]): r for r in thr_rows}
+    out_rows, checks = [], []
+    t0 = time.perf_counter()
+    for lv, pt in MODELS_REJECTED.items():
+        if by[("matched", lv)]["model"] != pt.stem:
+            raise SystemExit(f"{lv}: level_thresholds.csv was computed for {by[('matched', lv)]['model']}, "
+                             f"not {pt.stem}: rerun scripts/eval/level_thresholds.py")
+        mt = float(by[("matched", lv)]["threshold"])
+        path = str(pt)
+        be = backend if (backend == "torch" or onnx_path(pt, backend).exists()) else "torch"
+        names = list(load_classifier(path, backend=be, threads=1).class_names)
+        air = [{"id": r["file"], "word": r["word"], "drawing": r["drawing"]} for r in load_air(Path(air_path), names)]
+        with Pool(workers, initializer=_worker_init, initargs=(path, be)) as pool:
+            order = sorted(range(len(air)), key=lambda i: -n_points(air[i]["drawing"]))
+            res = pool.map(_worker_run, [air[i]["drawing"] for i in order], chunksize=1)
+        probs = [None] * len(air)
+        for i, p in zip(order, res):
+            probs[i] = p
+        print(f"{lv}: {pt.name} ({be}) classified {len(air)} air drawings ({time.perf_counter() - t0:.0f}s)")
+        cells = [("matched", mt, by[("matched", lv)])]
+        if lv != "hard":
+            cells += [(rule, float(by[(rule, lv)]["threshold"]), by[(rule, lv)]) for rule in ("ref50", "ref60")]
+        cells += [("fixed 0.95 (check)", 0.95, None)]
+        for rule, t, tr in cells:
+            summ = summarize(air_rule_rows(air, probs, names, t, lf))
+            row = {"level": lv, "model": Path(path).stem, "backend": be, "rule": rule, "threshold": t,
+                   "lock_frames": lf,
+                   "val_coverage": float(tr["coverage"]) if tr else float("nan"),
+                   "val_selective_acc": float(tr["selective_acc"]) if tr else float("nan"), **summ}
+            out_rows.append(row)
+            if rule.startswith("fixed"):
+                ref = results / ("say_rule.csv" if pt.stem == "cnn_28_aug" else f"say_rule_{pt.stem}.csv")
+                with open(ref, encoding="utf-8") as fh:
+                    e = next(r for r in csv.DictReader(fh) if r["set"] == "air" and r["rule"] == "say_any"
+                             and float(r["threshold"]) == 0.95 and int(r["lock_frames"]) == lf)
+                ok = (int(e["said_target_k"]) == summ["said_target_k"]
+                      and abs(float(e["wrong_mean"]) - summ["wrong_mean"]) < 1e-4
+                      and int(e["said_nothing_k"]) == summ["said_nothing_k"])
+                checks.append((lv, ref.name, ok))
+
+    with open(results / "levels_say_rule_matched.csv", "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(out_rows[0]))
+        w.writeheader()
+        for r in out_rows:
+            w.writerow({k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()})
+    n = out_rows[0]["n"]
+    models = ", ".join(f"{r['level']} = `{r['model']}` ({r['backend']})" for r in out_rows
+                       if r["rule"] == "matched")
+    md = ["## REJECTED: AI say rule per level at its OWN threshold (matched eagerness), air TEST replay", "",
+          f"**Negative result, not the current design.** Models: {models}: the EARLIER level models (rejected "
+          "QD-accuracy-band choice, N = 26 / 70 per class), not the current `airdraw/game/difficulty.py` levels. "
+          "Rejected because easy says several wrong words per drawing and both weak levels blurt words early and "
+          "are never silent (rows below). Final design: 0.95 x 3 for every level, levels = other rungs "
+          "(`results/training/learning_curve.md`, `results/calibration/levels_say_rule.md`).", "",
+          "Replayed point by point (ONNX fp32 where the model has an .onnx, else torch) "
+          "through the real `airdraw.game.rounds.Game` by `scripts/eval/eval_say_rule.py --matched-table`. "
+          "Thresholds from `results/calibration/level_thresholds.md` (QD VALIDATION only: the largest 2-decimal t "
+          "at which the level covers >= the hard model's validation coverage at 0.95, 74.7%); lock_frames 3, no "
+          "delay. Reference rows: the same rule at 50% / 60% validation coverage (easy / normal). Fixed 0.95 rows "
+          "= the same models at the common rule, must equal their rows in `levels_say_rule.md`. "
+          f"Cadence: {CADENCE}. Frozen air TEST set data/air (n = {n}), report only: nothing was chosen on it. "
+          "Wilson 95% CIs; medians / IQR over the drawings where the target was said. FINISHED drawings, no "
+          "human racing: upper bounds on AI wins and wrong words heard.", "",
+          "| level | rule | t | val coverage / sel. acc | says target [95% CI] | time to target s, median (IQR) "
+          "| frac drawn at target, median (IQR) | wrong words / drawing (max) | >= 1 wrong [95% CI] "
+          "| wrong before target | says nothing [95% CI] | top wrong pairs |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in out_rows:
+        vc = "-" if r["val_coverage"] != r["val_coverage"] else f"{pct(r['val_coverage'])} / {pct(r['val_selective_acc'])}"
+        bold = r["rule"] == "matched"
+        md.append(f"| {('**' + r['level'] + '**') if bold else r['level']} | {r['rule']} | "
+                  f"{('**' + format(r['threshold'], '.2f') + '**') if bold else format(r['threshold'], '.2f')} | {vc} | "
+                  f"{ci(r, 'said_target')} | {iqr(r, 'time_s', 1, '{:.1f}')} | {iqr(r, 'frac', 100, '{:.0f}', '%')} | "
+                  f"{r['wrong_mean']:.2f} ({r['wrong_max']}) | {ci(r, 'any_wrong')} | {pct(r['wrong_before_target'])} | "
+                  f"{ci(r, 'said_nothing')} | {r['top_wrong_pairs'] or '-'} |")
+    md += ["", "Check (fixed 0.95 x 3 rows reproduce the existing replays: says-target count, wrong words, says "
+           "nothing): " + "; ".join(f"{lv} vs `{f}` {'PASS' if ok else 'FAIL'}" for lv, f, ok in checks) + ".", "",
+           f"Runtime {time.perf_counter() - t0:.0f}s ({workers} worker processes, 1 thread each).", ""]
+    (results / "levels_say_rule_matched.md").write_text("\n".join(md), encoding="utf-8")
+    print("\n".join(md))
+    if not all(ok for *_, ok in checks):
+        raise SystemExit("check FAILED: a fixed-0.95 row differs from the existing replay")
+
+
 # ----------------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -212,7 +594,26 @@ def main():
     ap.add_argument("--qd-per-class", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=min(12, os.cpu_count() or 1))
+    ap.add_argument("--difficulty-only", action="store_true",
+                    help="only the reaction-delay axis on air (difficulty.md / .csv); say_rule.* are not written")
+    ap.add_argument("--no-delay", action="store_true", help="skip the reaction-delay axis (no difficulty files)")
+    ap.add_argument("--tag", default=None, help="output stem suffix (default: '' for the default model, "
+                                                "else '_<model stem>')")
+    ap.add_argument("--levels-table", action="store_true",
+                    help="only combine the per-rung say_rule_<stem>.csv files into levels_say_rule.md / .csv")
+    ap.add_argument("--matched-table", action="store_true",
+                    help="REJECTED experiment: replay the earlier level models (N = 26 / 70 + cnn_28_aug) at "
+                         "their matched thresholds (level_thresholds.csv) on air -> levels_say_rule_matched.md / .csv")
     args = ap.parse_args()
+    if args.matched_table:
+        matched_table(args.air, args.backend, args.workers)
+        return
+    if args.levels_table:
+        levels_table()
+        return
+    if args.tag is None:
+        args.tag = "" if Path(args.model).resolve() == (MODELS / "cnn_28_aug.pt").resolve() else f"_{Path(args.model).stem}"
+    tag = args.tag
     T0 = time.perf_counter()
 
     from airdraw.ml.classifier import load_classifier
@@ -222,7 +623,7 @@ def main():
     clf = load_classifier(args.model, backend=args.backend, threads=1)
     names = list(clf.class_names)
     air = [{"id": r["file"], "word": r["word"], "drawing": r["drawing"]} for r in load_air(Path(args.air), names)]
-    qd = load_qd_test(args.qd_per_class, args.seed) if args.qd_per_class > 0 else []
+    qd = load_qd_test(args.qd_per_class, args.seed) if args.qd_per_class > 0 and not args.difficulty_only else []
     qd = [r for r in qd if r["word"] in names]
     sets = {"air": air, "qd": qd} if qd else {"air": air}
     for s, recs in sets.items():
@@ -250,6 +651,18 @@ def main():
             clf.classify(prefix_strokes(r["drawing"], k))
             eq.append(float(np.abs(clf.last_probs - p[k - 1]).max()))
     print(f"replay vs direct classify(): max |dp| = {max(eq):.2e}")
+
+    def run_difficulty(ref95):
+        t = time.perf_counter()
+        summ_d = difficulty_summary(difficulty_rows(air, probs["air"], names))
+        md_d = write_difficulty(summ_d, Path(args.model).stem, args.backend, len(air), ref95, tag=tag)
+        print("\n".join(md_d))
+        print(f"wrote {rel(RESULTS / f'difficulty{tag}.csv')}\n      {rel(RESULTS / f'difficulty{tag}.md')}  "
+              f"({time.perf_counter() - t:.0f}s)")
+
+    if args.difficulty_only:
+        run_difficulty(None)
+        return
 
     # ---- run the rules
     t_rules = time.perf_counter()
@@ -308,11 +721,11 @@ def main():
 
     # ---- write CSVs
     RESULTS.mkdir(parents=True, exist_ok=True)
-    with open(RESULTS / "say_rule_per_drawing.csv", "w", newline="", encoding="utf-8") as f:
+    with open(RESULTS / f"say_rule_per_drawing{tag}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(per_rows[0]))
         w.writeheader()
         w.writerows(per_rows)
-    with open(RESULTS / "say_rule.csv", "w", newline="", encoding="utf-8") as f:
+    with open(RESULTS / f"say_rule{tag}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(summ[0]))
         w.writeheader()
         for r in summ:
@@ -417,9 +830,12 @@ def main():
                f"Runtime: {runtime:.0f}s total (classification "
                + ", ".join(f"{s} {secs[s]:.0f}s" for s in secs)
                + f" on {args.workers} worker processes, 1 thread each; rules {t_rules:.0f}s).", ""])
-    (RESULTS / "say_rule.md").write_text("\n".join(md), encoding="utf-8")
+    (RESULTS / f"say_rule{tag}.md").write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
-    print(f"wrote {RESULTS / 'say_rule_per_drawing.csv'}\n      {RESULTS / 'say_rule.csv'}\n      {RESULTS / 'say_rule.md'}")
+    print(f"wrote {rel(RESULTS / f'say_rule_per_drawing{tag}.csv')}\n      {rel(RESULTS / f'say_rule{tag}.csv')}\n"
+          f"      {rel(RESULTS / f'say_rule{tag}.md')}")
+    if not args.no_delay:
+        run_difficulty(S[("air", "say_any", DELAY_T, DELAY_LF)])
     if not sanity_ok:
         raise SystemExit("sanity check FAILED")
 

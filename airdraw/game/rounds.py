@@ -21,6 +21,20 @@ the AI keeps believing it). A said word is recorded in `ai_said` as
 ends with outcome "ai" and the AI scores. A wrong said word scores nothing and the round goes on.
 With threshold 0.5 and only target labels this is exactly the Day 3-6 lock rule.
 
+Reaction delay (play.py `--ai-delay`, OFF by default; the difficulty levels in `airdraw/game/difficulty.py`
+now switch MODELS and all use delay 0): with `say_delay_ms` > 0 the AI DECIDES
+exactly as above but says the word only `say_delay_ms` later ("thinking"). Deciding creates ONE pending say
+(label, p at decision, decided time, due = decided + delay); while one is pending no other is armed. It is
+CANCELLED when a newer classification has a different top-1 label (at any probability) or is empty (drawing
+cleared); NOT when the same label merely dips below the threshold. After a cancel the normal streak logic
+can arm a new one. It FIRES when the clock reaches `due`: in `tick(now)` and at the start of
+`update(now, ...)` / `friend_guessed(now)`, always stamped at the DUE time (`t_ms` = due, plus
+`t_decided_ms` in the said entry; that key only exists with a delay > 0, so delay-0 entries are unchanged).
+Saying the target then ends the round as "ai" at the due time (`t_lock_ms` = due). Earlier event wins: a
+human guess at `now` loses to a pending say that was due at or before `now`; otherwise the human wins and
+the pending say is dropped. Any round end (friend, skip, time_up, a new start) drops it. With
+`say_delay_ms` == 0 (the default, every level) behaviour is exactly the rule above.
+
 All times are in ms on the caller's clock (the app passes frame time).
 
 Two-screen mode: the drawer's screen uses `info()` (knows the word); the guesser's window must use
@@ -55,8 +69,12 @@ def format_ai_said(said) -> str:
 
 class Game:
     def __init__(self, class_names, duration_ms: float = 0, threshold: float = 0.95,
-                 lock_frames: int = 3, result_show_ms: float = 3000):
-        """`duration_ms` <= 0 (default): untimed rounds; > 0: rounds end as "time_up" after it."""
+                 lock_frames: int = 3, result_show_ms: float = 3000, say_delay_ms: float = 0,
+                 difficulty: str | None = None, model: str | None = None):
+        """`duration_ms` <= 0 (default): untimed rounds; > 0: rounds end as "time_up" after it.
+        `say_delay_ms`: the AI's reaction delay between deciding and saying a word (0 = says at once).
+        `difficulty` / `model`: the level name and the label (checkpoint stem) of the model that classifies,
+        labels for the round records only (the Game never sees the classifier)."""
         if not class_names:
             raise ValueError("need at least one class name")
         self.class_names = list(class_names)
@@ -64,6 +82,9 @@ class Game:
         self.threshold = float(threshold)
         self.lock_frames = max(1, int(lock_frames))
         self.result_show_ms = float(result_show_ms)
+        self.say_delay_ms = max(0.0, float(say_delay_ms))
+        self.difficulty = difficulty
+        self.model = model
 
         self.state = IDLE
         self.target: str | None = None
@@ -101,6 +122,10 @@ class Game:
         # that label stayed top-1. Empty classifications (nothing drawn) are not recorded, so a
         # label that comes back after a clear is not a new entry.
         self.ai_history: list[dict] = []
+        # Delay > 0: the say the AI decided on but has not said yet (never public; only `ai_thinking` is).
+        # {"label", "p", "t_decided_ms" (round clock), "due_ms" (caller's clock)} or None.
+        self.pending: dict | None = None
+        self.n_say_cancelled = 0  # pending says cancelled this round (label change / empty classification)
 
     # ------------------------------------------------------------------ control
     def start(self, now_ms: float, rng=None, target: str | None = None, card_no: int | None = None):
@@ -126,9 +151,24 @@ class Game:
         self._reset_round(now_ms)
         return self.target
 
+    def set_level(self, threshold: float, lock_frames: int, say_delay_ms: float,
+                  difficulty: str | None = None, model: str | None = None) -> bool:
+        """Change the AI's say rule and level / model labels between rounds. Refused (returns False, nothing
+        changes) while PLAYING, so every round is classified and recorded under one model."""
+        if self.state == PLAYING:
+            return False
+        self.threshold = float(threshold)
+        self.lock_frames = max(1, int(lock_frames))
+        self.say_delay_ms = max(0.0, float(say_delay_ms))
+        self.difficulty = difficulty
+        self.model = model
+        return True
+
     def update(self, now_ms: float, guesses, n_points: int):
         """Feed one NEW classification (top-k [(name, prob)], best first) while PLAYING."""
         if self.state != PLAYING:
+            return
+        if self._fire_pending(now_ms):  # a say that came due before this classification ended the round
             return
         t = now_ms - self.t_start
         self.n_points = int(n_points)
@@ -154,27 +194,63 @@ class Game:
                 self.streak_label, self.streak = top1[0], 1
         else:
             self.streak_label, self.streak = None, 0
+        if self.pending is not None and (top1 is None or top1[0] != self.pending["label"]):
+            self.pending = None  # the AI changed its mind (or the drawing was cleared) before saying it
+            self.n_say_cancelled += 1
         if self.streak >= self.lock_frames and not any(e["label"] == self.streak_label
                                                        for e in self.ai_said):
-            correct = self.streak_label == self.target
-            self.ai_said.append({"label": self.streak_label, "t_ms": round(t, 1),
-                                 "p": round(top1[1], 3), "correct": correct})
-            if correct:
-                self.ai_locked = True
-                self.t_lock_ms = t
-                self.score_ai += 1
-                self._finish(now_ms, "ai")
+            if self.say_delay_ms <= 0:
+                self._say(self.streak_label, t, top1[1], None, now_ms)
+            elif self.pending is None:
+                self.pending = {"label": self.streak_label, "p": top1[1], "t_decided_ms": t,
+                                "due_ms": now_ms + self.say_delay_ms}
+
+    def _say(self, label: str, t: float, p: float, t_decided: float | None, now_ms: float):
+        """The AI says `label` at round time t (caller's clock now_ms); the target ends the round."""
+        correct = label == self.target
+        e = {"label": label, "t_ms": round(t, 1), "p": round(p, 3), "correct": correct}
+        if t_decided is not None:  # delayed say only: delay-0 entries keep exactly the old keys
+            e["t_decided_ms"] = round(t_decided, 1)
+        self.ai_said.append(e)
+        if correct:
+            self.ai_locked = True
+            self.t_lock_ms = t
+            self.score_ai += 1
+            self._finish(now_ms, "ai")
+
+    def _fire_pending(self, now_ms: float) -> bool:
+        """Say the pending word if it is due at or before now_ms (stamped at its DUE time). In timed mode a
+        say due at or after the time limit never fires (time_up comes first). True if the round ended."""
+        pd = self.pending
+        if pd is None or self.state != PLAYING or now_ms < pd["due_ms"]:
+            return False
+        if self.timed and pd["due_ms"] >= self.t_start + self.duration_ms:
+            return False
+        self.pending = None
+        self._say(pd["label"], pd["due_ms"] - self.t_start, pd["p"], pd["t_decided_ms"], pd["due_ms"])
+        return self.state != PLAYING
+
+    @property
+    def ai_thinking(self) -> bool:
+        """True while PLAYING with a decided-but-unsaid word (the only public trace of a pending say)."""
+        return self.state == PLAYING and self.pending is not None
 
     def tick(self, now_ms: float):
         """Call every frame: ends the round on timeout (timed mode only); RESULT returns to IDLE after
-        result_show_ms. An untimed round never ends here."""
+        result_show_ms. An untimed round never ends here. A pending say fires here once it is due."""
+        if self.state == PLAYING:
+            self._fire_pending(now_ms)
         if self.timed and self.state == PLAYING and now_ms - self.t_start >= self.duration_ms:
             self._finish(self.t_start + self.duration_ms, "time_up")
         if self.state == RESULT and now_ms - self.t_end >= self.result_show_ms:
             self.state = IDLE
 
     def friend_guessed(self, now_ms: float) -> bool:
+        """The human guessed the word at now_ms. A pending say due at or before now_ms is said first (the
+        earlier event wins; if it is the target the AI has won and this returns False)."""
         if self.state != PLAYING:
+            return False
+        if self._fire_pending(now_ms):
             return False
         self.score_friend += 1
         self._finish(now_ms, "friend")
@@ -191,6 +267,7 @@ class Game:
     def _finish(self, now_ms: float, outcome: str):
         assert outcome in OUTCOMES, outcome
         self.state, self.result, self.t_end = RESULT, outcome, now_ms
+        self.pending = None  # any round end drops a say that was not due yet
         top1 = self.last_guesses[0] if self.last_guesses else (None, None)
         rec = dict(
             target=self.target, card_no=self.card_no, outcome=outcome,
@@ -205,6 +282,7 @@ class Game:
             threshold=self.threshold, lock_frames=self.lock_frames, timed=self.timed,
             ai_history=[dict(e) for e in self.ai_history],
             ai_said=[dict(e) for e in self.ai_said],
+            say_delay_ms=self.say_delay_ms, difficulty=self.difficulty, model=self.model,
         )
         self.rounds.append(rec)
         self._finished.append(rec)
@@ -256,6 +334,7 @@ class Game:
             "ai_locked": self.ai_locked and self.state == RESULT,
             "ai_said": self._said_public(),
             "ai_conf": self.ai_conf if self.state == PLAYING else None,
+            "ai_thinking": self.ai_thinking,
         }
 
     def _said_public(self) -> list[dict]:
@@ -286,6 +365,9 @@ class Game:
                         the same update, so a correct entry only exists in RESULT).
           ai_conf       top-1 probability of the latest classification while PLAYING (float, no
                         label); None in IDLE/RESULT or when nothing was classified (or it was empty)
+          ai_thinking   bool: the AI has decided on a word and will say it after its reaction delay
+                        (--ai-delay > 0); True only while PLAYING. Never the pending label, its p
+                        or its due time.
         Only in RESULT (the keys are ABSENT otherwise, not None):
           target        the word
           ai_label      the AI's locked label if result == "ai", else None
@@ -293,7 +375,7 @@ class Game:
 
         While PLAYING there is no target key, no value equal to the target, and nothing from the
         AI's live guesses except the two public fields above (said wrong words, a bare top-1
-        confidence). IDLE reveals nothing either.
+        confidence, the bare ai_thinking flag). IDLE reveals nothing either.
         """
         base = self.info(now_ms)
         dur = base["duration"]
@@ -316,6 +398,7 @@ class Game:
             "card_no": self.card_no if self.state != IDLE else None,
             "ai_said": base["ai_said"],
             "ai_conf": base["ai_conf"],
+            "ai_thinking": base["ai_thinking"],
         }
         if self.state == RESULT:
             out["target"] = self.target

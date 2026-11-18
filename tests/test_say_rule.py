@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.eval.eval_say_rule import fmt_said, old_rule_lock, point_times, replay_game  # noqa: E402
+from scripts.eval.eval_say_rule import (fmt_said, old_rule_lock, point_times, replay_delay,  # noqa: E402
+                                        replay_game)
 
 C = ["cat", "dog", "sun"]
 
@@ -50,6 +51,26 @@ def test_old_rule_only_target_streaks():
     assert old_rule_lock(pr, C, "sun", 0.5, 1) is None
     # new Game at 0.5 x 3 would also never say dog here (dog streak max 1)
     assert replay_game(pr, C, "cat", 0.5, 3)["k_target"] == 7
+
+
+def test_replay_delay():
+    pr = P(("dog", .97), ("dog", .97), ("dog", .97), ("sun", .5), ("cat", .96), ("cat", .96), ("cat", .96), ("cat", .9))
+    times = [0, 100, 200, 300, 400, 500, 600, 700]
+    # delay 0 = replay_game
+    d0 = replay_delay(pr, C, "cat", 0.95, 3, 0.0, times)
+    g0 = replay_game(pr, C, "cat", 0.95, 3, times_ms=times)
+    assert [(e["label"], e["t_ms"]) for e in d0["said"]] == [(e["label"], e["t_ms"]) for e in g0["said"]]
+    assert [e["k_decided"] for e in d0["said"]] == [e["k"] for e in g0["said"]] and d0["pending_end"] is None
+    # delay 50 ms: dog decided at k=3 (200 ms) is due at 250, before sun arrives at 300: said, not cancelled
+    d = replay_delay(pr, C, "cat", 0.95, 3, 50.0, times)
+    assert [(e["label"], e["t_ms"], e["k_decided"]) for e in d["said"]] == [("dog", 250.0, 3), ("cat", 650.0, 7)]
+    # delay 150 ms: dog is cancelled by sun at 300 (due 350); cat decided at 600 is still pending at the end
+    d = replay_delay(pr, C, "cat", 0.95, 3, 150.0, times)
+    assert d["said"] == [] and d["n_cancelled"] == 1 and d["target"] is None
+    assert d["pending_end"] == {"label": "cat", "correct": True, "t_decided_ms": 600, "due_ms": 750, "k_decided": 7}
+    # a pen-up pause: the say fires at its due time inside the gap (stamped at due, not at the next point)
+    d = replay_delay(pr, C, "cat", 0.95, 3, 150.0, [0, 100, 200, 300, 400, 500, 600, 5000])
+    assert d["target"]["t_ms"] == 750.0 and d["target"]["k_decided"] == 7
 
 
 if __name__ == "__main__":

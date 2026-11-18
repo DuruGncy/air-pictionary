@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 from airdraw.categories import read_categories  # noqa: E402
 from airdraw.game.matching import GuessMatcher, normalize  # noqa: E402
 from airdraw.game.speech import FRAME, SR, EnergyVAD, VoiceListener, resample, write_wav  # noqa: E402
-from airdraw.paths import DATA, RESULTS_STT  # noqa: E402
+from airdraw.paths import DATA, RESULTS_STT, rel  # noqa: E402
 
 PHRASES = [("is it a duck", "duck"), ("I think it's a smiley face", "smiley face"),
            ("glasses", "eyeglasses"), ("maybe a cat", "cat"), ("dog, no, cat", "cat"),
@@ -190,7 +190,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
     lines = [f"# Day 5 STT benchmark{args.tag}", "",
-             f"WAVs: `{args.wav_dir}` ({len(entries)} utterances); cpu_threads={args.threads}, "
+             f"WAVs: `{rel(args.wav_dir)}` ({len(entries)} utterances); cpu_threads={args.threads}, "
              f"beam={args.beam}, int8, language=en, category initial_prompt, no camera running.", "",
              "| Model | n | Match acc | Raw acc | STT median (ms) | STT p95 (ms) | Load (ms) | Warm-up (ms) | RSS after load (MB) |",
              "|---|---|---|---|---|---|---|---|---|"]

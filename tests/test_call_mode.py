@@ -166,15 +166,30 @@ def test_swap_blocked_while_playing():
     assert KEY_ACTIONS[ord("r")] == "call:swap"
 
 
-def test_guess_role_needs_deck():
+def test_guess_role_without_deck_deals_random_target():
+    """The deck is optional (two-window call view): role guess without one constructs, swaps and deals a
+    random target with no card number, exactly like role draw."""
+    call = CallSession(GUESS)
+    g = _game()
+    t = call.deal(g, 0.0, random.Random(3))
+    assert g.state == PLAYING and t == g.target and t in CATS
+    assert g.card_no is None and g.public_round_info(1.0)["card_no"] is None
+    g.skip(10.0)
+    # same rng seed -> the same word as role draw would get (game.start(now, rng))
+    g2 = _game()
+    CallSession(DRAW).deal(g2, 0.0, random.Random(3))
+    assert g2.target == t
+    rec = call.record(g.pop_finished()[-1])
+    assert rec["card_no"] is None and rec["role"] == GUESS and rec["source"] == "call_remote"
+    call = CallSession(DRAW)
+    assert call.can_swap_to(GUESS) and call.can_swap_to(DRAW) and not call.can_swap_to("x")
+    assert call.swap(_game()) and call.role == GUESS
     try:
-        CallSession(GUESS)
+        CallSession("spectator")
     except ValueError:
         pass
     else:
-        raise AssertionError("role guess without a deck must fail")
-    call = CallSession(DRAW)
-    assert not call.swap(_game()) and call.role == DRAW
+        raise AssertionError("unknown role must fail")
 
 
 def test_voice_and_frame_source_follow_role():
@@ -483,26 +498,28 @@ def test_auto_pause_stops_and_resume_restarts():
     assert call.n_pauses == 2 and call.stats()["pauses"] == 2
 
 
-def test_auto_missing_deck_or_region_pauses_instead_of_looping():
-    # no deck: the swap into role guess is refused -> fallback, role kept, paused, no round started
+def test_auto_missing_region_pauses_instead_of_looping():
+    # no deck: no longer a reason to fail (the deck is optional), the swap into role guess goes through
     call = CallSession(DRAW, auto_next_s=5)
     g = _game()
     call.deal(g, 0.0, random.Random(1))
     _end_round(call, g, 1000.0)
     n, do_swap, do_deal = _runner(call, g, 6000.0)
-    assert call.due(6000.0, g) and call.run_auto(do_swap, do_deal) == "fallback"
-    assert n == dict(swap=1, deal=0) and call.role == DRAW and g.state != PLAYING
-    assert call.paused and call.countdown(6000.0) == dict(paused=True) and call.n_auto_fallbacks == 1
-    assert not any(call.due(t, g) for t in (6001.0, 1e6, 1e9))  # no retry loop
-    assert call.n_pauses == 0  # a fallback is not a `p` press
-    # no screen region (play.py swap_roles(auto=True) fails without opening the picker): same
+    assert call.due(6000.0, g) and call.run_auto(do_swap, do_deal) == "started"
+    assert n == dict(swap=1, deal=1) and call.role == GUESS and g.state == PLAYING and g.card_no is None
+    assert not call.paused and call.n_auto_fallbacks == 0
+    # a failed swap (no screen region: play.py swap_roles(auto=True) fails without opening the picker, or
+    # any app-side rule): fallback, role kept, paused, no round started, no retry loop
     call = CallSession(DRAW, deck=Deck("s", CATS), auto_next_s=5)
     g = _game()
     call.deal(g, 0.0, random.Random(1))
     _end_round(call, g, 1000.0)
     n, do_swap, do_deal = _runner(call, g, 6000.0, swap_ok=False)
-    assert call.run_auto(do_swap, do_deal) == "fallback" and call.role == DRAW and n["deal"] == 0
-    assert call.paused and not call.due(1e9, g)
+    assert call.due(6000.0, g) and call.run_auto(do_swap, do_deal) == "fallback"
+    assert n == dict(swap=1, deal=0) and call.role == DRAW and g.state != PLAYING
+    assert call.paused and call.countdown(6000.0) == dict(paused=True) and call.n_auto_fallbacks == 1
+    assert not any(call.due(t, g) for t in (6001.0, 1e6, 1e9))  # no retry loop
+    assert call.n_pauses == 0  # a fallback is not a `p` press
     # n while paused after a fallback: a manual round in the current role
     call.deal(g, 7000.0, random.Random(2))
     assert g.state == PLAYING and call.role == DRAW
@@ -712,6 +729,165 @@ def test_game_view_args_countdown_and_role_draw():
     assert a["countdown"] == dict(seconds_left=4, next_drawer_name="Anna", paused=False)
     call.toggle_keys()
     assert game_view_args(g, m, _drawing(), None, [], 7000.0, call)["keys"] is None
+
+
+# ------------------------------------------------------------------ --ui game: two call windows (shared + host)
+def _intro_game_round(role, seed=None, rng_seed=5):
+    """A --ui game call round driven like play.py: Match intro (word NOT dealt yet), then the deal + PLAYING."""
+    from airdraw.game.match import Match
+    from airdraw.game.session_ui import GameFlow
+    call = CallSession(role, partner_name="Anna", my_name="Mathias",
+                       deck=Deck(seed, CATS) if seed is not None else None, auto_next_s=5)
+    g, m = _game(), Match(first_to=5)
+    flow = GameFlow(g, m, call=call)
+    return call, g, m, flow
+
+
+def test_call_word_args_round_active():
+    from play import call_word_args
+    call, g, m, flow = _intro_game_round(GUESS)
+    a = call_word_args(g, call, m)
+    assert a == dict(target=None, card_no=None, role=GUESS, round_active=False, drawer_name="Anna")  # title, IDLE
+    assert flow.request(0.0) == "intro"
+    a = call_word_args(g, call, m)
+    assert a["round_active"] is True and a["target"] is None  # intro: active, the word is not dealt yet
+    call.deal(g, 3000.0, random.Random(1))
+    flow.started(3000.0)
+    a = call_word_args(g, call, m)
+    assert g.state == PLAYING and a["round_active"] is True and a["target"] == g.target and a["card_no"] is None
+    g.skip(4000.0)
+    for r in g.pop_finished():
+        call.record(r)
+        m.round_finished(r, 4000.0)
+    a = call_word_args(g, call, m)
+    assert a["round_active"] is False and a["target"] is None  # result: the scene reveals it to both anyway
+    g.tick(1e9)  # RESULT -> IDLE
+    assert call_word_args(g, call, m)["round_active"] is False
+    # the next intro: game.target still holds the OLD word, which must not reach any strip
+    old = g.target
+    assert flow.request(1e9 + 1) == "intro" and g.target == old
+    a = call_word_args(g, call, m)
+    assert a["round_active"] is True and a["target"] is None and old not in repr(a)
+    # role draw: the host's name is the drawer's; a deck adds the card number in role guess
+    call_d, gd, md, fd = _intro_game_round(DRAW)
+    assert call_word_args(gd, call_d, md)["drawer_name"] == "Mathias"
+    call_k, gk, mk, fk = _intro_game_round(GUESS, seed="s")
+    fk.request(0.0)
+    call_k.deal(gk, 3000.0)
+    assert call_word_args(gk, call_k, mk)["card_no"] == 1
+    # without a Match (defensive): PLAYING alone decides
+    assert call_word_args(gk, call_k)["round_active"] is True
+
+
+def test_call_views_route_word_to_drawer_window_only():
+    """Composing with call_word_args while PLAYING: role guess -> the HOST image is pixel-identical for two
+    different words (the shared one differs); role draw -> the SHARED image is identical (the host one
+    differs). Same GameView frame for both rounds (game_view_args never carries the word)."""
+    from airdraw.game.session_ui import STRIP_H, CallViews, compose_call_views
+    from airdraw.ui.game_view import GameView
+    from play import call_word_args, game_view_args
+    d = _drawing()
+    cam = np.random.default_rng(2).integers(0, 256, (480, 640, 3), dtype=np.uint8)
+    for role in (GUESS, DRAW):
+        outs, targets = [], []
+        for rs in range(50):  # two rounds with different random words
+            call, g, m, flow = _intro_game_round(role)
+            flow.request(0.0)
+            call.deal(g, 3000.0, random.Random(rs))
+            flow.started(3000.0)
+            if targets and g.target == targets[0]:
+                continue
+            frame = GameView().render(**game_view_args(g, m, d, None, [], 4000.0, call), now_ms=4000.0,
+                                      size=(640, 360), frame_size=FRAME, camera=cam).copy()
+            words = call_word_args(g, call, m)
+            assert words["round_active"] and words["target"] == g.target
+            s, h = CallViews().compose(frame, **words)
+            assert s.shape == h.shape == (360 + STRIP_H, 640, 3)
+            s2, h2 = compose_call_views(frame, **words)
+            assert np.array_equal(s, s2) and np.array_equal(h, h2)
+            outs.append((frame, s.copy(), h.copy()))
+            targets.append(g.target)
+            if len(outs) == 2:
+                break
+        assert len(outs) == 2 and targets[0] != targets[1]
+        (f0, s0, h0), (f1, s1, h1) = outs
+        assert np.array_equal(f0, f1), "the GameView frame depends on the word"
+        if role == GUESS:
+            assert np.array_equal(h0, h1), "role guess: the host window depends on her word"
+            assert not np.array_equal(s0, s1)  # the shared window shows it to her
+        else:
+            assert np.array_equal(s0, s1), "role draw: the shared window depends on the host's word"
+            assert not np.array_equal(h0, h1)
+
+
+def test_needs_deck_only_for_classic_role_guess():
+    from play import needs_deck
+    assert not needs_deck(GUESS, False, "game") and not needs_deck(DRAW, False, "classic")
+    assert needs_deck(GUESS, False, "classic") and not needs_deck(GUESS, True, "classic")
+    # swap into role guess without a deck (game UI): CallSession accepts it, play.py's rule does too
+    call = CallSession(DRAW, auto_next_s=5)
+    assert call.can_swap_to(GUESS) and not needs_deck(GUESS, call.deck is not None, "game")
+    assert call.swap(_game()) and call.role == GUESS
+    # classic: the auto swap fails -> run_auto pauses (existing fallback path)
+    call = CallSession(DRAW, auto_next_s=5)
+    g = _game()
+    call.deal(g, 0.0, random.Random(1))
+    _end_round(call, g, 1000.0)
+    ok = lambda: (not needs_deck(GUESS, call.deck is not None, "classic")) and call.swap(g, 6000.0)
+    assert call.run_auto(ok, lambda: call.deal(g, 6000.0)) == "fallback"
+    assert call.role == DRAW and call.paused and g.state != PLAYING
+
+
+def _argparse_error(argv):
+    """play.main()'s argparse error text for argv (all these fail before any device / window is opened)."""
+    import contextlib
+    import io
+    import play
+    old, err = sys.argv, io.StringIO()
+    sys.argv = ["play.py", *argv]
+    try:
+        with contextlib.redirect_stderr(err):
+            play.main()
+    except SystemExit as e:
+        assert e.code == 2, e.code
+        return err.getvalue()
+    finally:
+        sys.argv = old
+    raise AssertionError(f"{argv} did not fail")
+
+
+def test_call_role_guess_deck_rule_in_argparse():
+    # classic: --role guess without --deck is refused
+    msg = _argparse_error(["--call", "--role", "guess", "--ui", "classic"])
+    assert "--deck" in msg, msg
+    # game UI (default): the deck check passes; the run fails only on the NEXT check (--players)
+    msg = _argparse_error(["--call", "--role", "guess", "--players", "A,B"])
+    assert "--players" in msg and "needs --deck" not in msg, msg
+    msg = _argparse_error(["--call", "--role", "guess", "--ui", "game", "--players", "A,B"])
+    assert "--players" in msg and "needs --deck" not in msg, msg
+    # --share-cover: game UI + --call only
+    assert "--share-cover" in _argparse_error(["--share-cover", "off"])
+    assert "--share-cover" in _argparse_error(["--call", "--ui", "classic", "--deck", "s", "--share-cover", "on"])
+    assert "invalid choice" in _argparse_error(["--call", "--share-cover", "maybe"])
+
+
+def test_call_window_layout():
+    from play import call_window_layout
+    mon = dict(x=0, y=0, w=1920, h=1080)
+    size = (1280, 784)
+    c = call_window_layout(mon, size, cover=True)
+    assert c["layout"] == "cover" and c["shared"] == c["host"] == (1920 - 1280 - 30, 40)
+    o = call_window_layout(mon, size, cover=False)
+    assert o["shared"] == c["shared"] and o["layout"] == "overlap" and o["host"] == (30, 40)
+    small = (800, 514)
+    s = call_window_layout(mon, small, cover=False)
+    assert s["layout"] == "side" and s["host"][0] + 800 <= s["shared"][0] and s["host"][1] == s["shared"][1]
+    tall = dict(x=0, y=0, w=1920, h=1600)
+    st = call_window_layout(tall, (1280, 704), cover=False)
+    assert st["layout"] == "stack" and st["host"][0] == st["shared"][0] and st["host"][1] >= 40 + 704 + 40
+    big = dict(x=-3000, y=0, w=3000, h=1440)  # a monitor left of the origin: positions stay on it
+    sb = call_window_layout(big, size, cover=False)
+    assert sb["layout"] == "side" and sb["host"][0] >= -3000 and sb["shared"][0] + 1280 <= 0
 
 
 if __name__ == "__main__":

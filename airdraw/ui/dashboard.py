@@ -426,6 +426,8 @@ class Dashboard:
         hs = rnd.get("score_humans")
         hs = rnd.get("score_friend", 0) if hs is None else hs
         score = f"Humans {hs or 0} : {rnd.get('score_ai', 0) or 0} AI"
+        if info.get("difficulty"):  # AI level name (play.py passes it; airdraw/game/difficulty.py)
+            score += f" ({info['difficulty']})"
         if rnd.get("state") == "playing":
             tgt = f"DRAW: {(rnd.get('target') or '?').upper()}"
             text(img, tgt, (x, 27), 0.65, TEXT, 2)
@@ -1022,7 +1024,7 @@ def _draw_canvas(img, geo):
     cv2.rectangle(img, (int(ox), int(oy)), (int(ox + fw * sc), int(oy + fh * sc)), G_LINE, 2)
 
 
-G_CAM_INTERP = cv2.INTER_LINEAR  # camera -> canvas resize (see NOTES.md two-screen: cheaper than AREA)
+G_CAM_INTERP = cv2.INTER_LINEAR  # camera -> canvas resize (see docs/ENGINEERING_LOG.md two-screen: cheaper than AREA)
 
 
 def _canvas_rect(geo) -> tuple:
